@@ -1,0 +1,11 @@
+fastapi
+uvicorn[standard]
+sqlalchemy
+pymysql
+redis
+python-dotenv
+apscheduler
+pydantic
+pandas
+scikit-learn
+numpy

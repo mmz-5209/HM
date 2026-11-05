@@ -1,21 +1,27 @@
-import matplotlib.pyplot as plt
+from fastapi import FastAPI
+from database import engine, Base
+from routers import user, station, pile, order, fault, admin, stats
+from services.scheduler_service import start_scheduler
+from config import settings
 
-# 原始数据
-data = [12, 25, 18, 30, 22, 17, 28, 15]
+Base.metadata.create_all(bind=engine)
 
-# 计算统计值
-avg = sum(data) / len(data)
-max_val = max(data)
-min_val = min(data)
+app = FastAPI(title="充电桩预约调度系统后端")
 
-print("原始数据：", data)
-print(f"平均值：{avg:.2f}")
-print(f"最大值：{max_val}")
-print(f"最小值：{min_val}")
+app.include_router(user.router)
+app.include_router(station.router)
+app.include_router(pile.router)
+app.include_router(order.router)
+app.include_router(fault.router)
+app.include_router(admin.router)
+app.include_router(stats.router)
 
-# 绘制柱状图
-plt.bar(range(len(data)), data, color="#4488dd")
-plt.axhline(y=avg, color="red", linestyle="--", label=f"均值={avg:.2f}")
-plt.legend()
-plt.title("数据统计可视化")
-plt.show()
+scheduler = start_scheduler()
+
+@app.get("/")
+def index():
+    return {"msg":"充电桩后端服务正常运行", "doc":"/docs"}
+
+if __name__ == "__main__":
+    import uvicorn
+    uvicorn.run("main:app", host=settings.APP_HOST, port=settings.APP_PORT, reload=True)
