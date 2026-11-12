@@ -1,149 +1,192 @@
 <template>
-  <div class="order-detail">
-    <el-page-header @back="$router.back()" content="订单详情" />
-
-    <el-card v-if="order" class="order-card">
-      <!-- 状态头部 -->
-      <div class="status-header">
-        <span class="status-text">{{ statusText }}</span>
-        <span class="order-no">订单号：{{ order.id }}</span>
+  <div class="detail-page" v-loading="loading">
+    <div class="page-header">
+      <div>
+        <h2>订单详情</h2>
+        <p>订单号 {{ order.orderNo || '-' }} · 下单时间 {{ order.createTime || '-' }}</p>
       </div>
-
-      <!-- 预约密码（待核销显示） -->
-      <div v-if="order.status === 0" class="password-box">
-        <div class="label">预约核销密码</div>
-        <div class="password">{{ order.password }}</div>
-        <div class="tip">到达后输入6位密码启动充电</div>
+      <div class="header-ops">
+        <el-button v-if="order.status === 0" @click="verifyDialog = true" type="primary">核销开始充电</el-button>
+        <el-button v-if="order.status === 1" type="warning" @click="stopCharge">结束充电并结算</el-button>
+        <el-button v-if="order.status === 0" type="danger" plain @click="cancel">取消预约</el-button>
       </div>
+    </div>
 
-      <!-- 站点信息 -->
-      <el-descriptions :column="1" border class="info-section">
-        <el-descriptions-item label="充电站点">{{ order.stationName }}</el-descriptions-item>
-        <el-descriptions-item label="充电桩位">{{ order.pileNo }}</el-descriptions-item>
-        <el-descriptions-item label="预计到达">{{ order.expectArriveTime }}</el-descriptions-item>
-        <el-descriptions-item label="预计离开">{{ order.expectLeaveTime }}</el-descriptions-item>
-      </el-descriptions>
-
-      <!-- 费用信息 -->
-      <el-descriptions :column="1" border class="info-section">
-        <el-descriptions-item label="预支付金额">￥{{ order.prePayAmount.toFixed(2) }}</el-descriptions-item>
-        <el-descriptions-item label="实际充电费用" v-if="order.status >= 2">
-          ￥{{ order.actualChargeFee.toFixed(2) }}
-        </el-descriptions-item>
-        <el-descriptions-item label="退费金额" v-if="order.refundAmount > 0">
-          <span style="color: #67c23a">￥{{ order.refundAmount.toFixed(2) }}</span>
-        </el-descriptions-item>
-      </el-descriptions>
-
-      <!-- 操作按钮 -->
-      <div class="action-btns">
-        <el-button v-if="order.status === 0" type="danger" @click="cancelOrder">取消预约</el-button>
-        <el-button v-if="order.status === 0" type="primary" @click="verifyCode">模拟核销充电</el-button>
-        <el-button v-if="order.status === 1" type="warning" @click="endCharge">结束充电</el-button>
+    <!-- 状态条 -->
+    <el-card class="panel status-panel" shadow="never">
+      <div class="status-main">
+        <div class="status-left">
+          <el-tag :type="statusType(order.status)" size="large" effect="dark">{{ order.statusText }}</el-tag>
+          <div class="status-desc">
+            <div v-if="order.status === 0">请在预约到达时间前 15 分钟内到站，凭 6 位密码核销开桩</div>
+            <div v-else-if="order.status === 1">正在充电，结束后按实际时长结算，多余预付款自动退回</div>
+            <div v-else-if="order.status === 2">本次充电已完成，费用已结算</div>
+            <div v-else>订单已取消，预付款已退回账户</div>
+          </div>
+        </div>
+        <div class="pwd-box">
+          <div class="pwd-label">充电密码</div>
+          <div class="pwd-value">{{ order.password || '------' }}</div>
+        </div>
       </div>
     </el-card>
+
+    <el-row :gutter="18">
+      <el-col :xs="24" :lg="14">
+        <el-card class="panel" shadow="never">
+          <template #header><span class="panel-title">预约信息</span></template>
+          <el-descriptions :column="2" border size="large">
+            <el-descriptions-item label="充电站">{{ order.stationName }}</el-descriptions-item>
+            <el-descriptions-item label="桩位编号">{{ order.pileNo }}</el-descriptions-item>
+            <el-descriptions-item label="桩型">{{ order.pileType }}</el-descriptions-item>
+            <el-descriptions-item label="预约时长">{{ order.durationHours ?? '-' }} 小时</el-descriptions-item>
+            <el-descriptions-item label="预约到达">{{ order.expectArriveTime }}</el-descriptions-item>
+            <el-descriptions-item label="预计离场">{{ order.expectLeaveTime }}</el-descriptions-item>
+            <el-descriptions-item label="实际到达">{{ order.actualArriveTime || '未到达' }}</el-descriptions-item>
+            <el-descriptions-item label="实际离场">{{ order.actualLeaveTime || '未离场' }}</el-descriptions-item>
+          </el-descriptions>
+        </el-card>
+      </el-col>
+
+      <el-col :xs="24" :lg="10">
+        <el-card class="panel" shadow="never">
+          <template #header><span class="panel-title">费用明细</span></template>
+          <div class="fee-row"><span>预付金额</span><b>￥{{ order.prePayAmount }}</b></div>
+          <div class="fee-row"><span>实际充电费</span><b class="red">￥{{ order.actualChargeFee }}</b></div>
+          <div class="fee-row"><span>退回金额</span><b class="green">￥{{ order.refundAmount }}</b></div>
+          <el-divider />
+          <div class="fee-total">
+            <span>本单应付</span>
+            <b>￥{{ order.amount }}</b>
+          </div>
+        </el-card>
+
+        <el-card class="panel" shadow="never">
+          <template #header><span class="panel-title">订单进度</span></template>
+          <el-steps direction="vertical" :active="stepActive" finish-status="success">
+            <el-step title="预约成功" :description="order.createTime" />
+            <el-step title="到站核销" :description="order.actualArriveTime || '等待到站'" />
+            <el-step title="充电结束" :description="order.actualLeaveTime || '充电中/未开始'" />
+          </el-steps>
+        </el-card>
+      </el-col>
+    </el-row>
+
+    <el-dialog v-model="verifyDialog" title="核销开始充电" width="420px">
+      <el-alert type="info" :closable="false" show-icon
+        title="请输入订单上的 6 位充电密码，也可直接点击确认由后台代为核销" style="margin-bottom: 14px" />
+      <el-input v-model="inputPwd" placeholder="6 位充电密码" maxlength="6" size="large" />
+      <template #footer>
+        <el-button @click="verifyDialog = false">取消</el-button>
+        <el-button type="primary" :loading="acting" @click="verify">确认核销</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { mockData } from '../../utils/request'
-import { calcRefund } from '../../utils/common'
+import { orderApi } from '../../api'
 
 const route = useRoute()
 const router = useRouter()
-const orderId = route.params.orderId
-const order = ref(mockData.orders.find(o => o.id === orderId))
+const loading = ref(false)
+const acting = ref(false)
+const order = ref({})
+const verifyDialog = ref(false)
+const inputPwd = ref('')
 
-const statusText = computed(() => {
-  const map = { 0: '待核销', 1: '充电中', 2: '已完成', 3: '已取消' }
-  return map[order.value.status]
+const statusType = (s) => (['warning', 'success', 'info', 'danger'][s] || 'info')
+const stepActive = computed(() => {
+  if (order.value.status === 0) return 1
+  if (order.value.status === 1) return 2
+  if (order.value.status === 2) return 3
+  return 1
 })
 
-// 取消订单
-const cancelOrder = () => {
-  ElMessageBox.confirm('确认取消该预约？费用将原路退回', '提示', {
-    confirmButtonText: '确认取消',
-    cancelButtonText: '再想想',
-    type: 'warning'
-  }).then(() => {
-    order.value.status = 3
-    order.value.refundAmount = order.value.prePayAmount
-    ElMessage.success('订单已取消，费用已退回')
-  })
+const loadDetail = async () => {
+  loading.value = true
+  try {
+    const res = await orderApi.detail(route.params.orderId)
+    if (res.code === 200) order.value = res.data
+    else ElMessage.error(res.msg)
+  } finally {
+    loading.value = false
+  }
 }
 
-// 模拟核销
-const verifyCode = () => {
-  order.value.status = 1
-  order.value.actualArriveTime = new Date()
-  ElMessage.success('核销成功，充电已启动')
+const verify = async () => {
+  acting.value = true
+  try {
+    const payload = inputPwd.value ? { password: inputPwd.value } : { orderId: order.value.id }
+    const res = await orderApi.verify(payload)
+    if (res.code === 200) {
+      ElMessage.success('核销成功，开始充电')
+      verifyDialog.value = false
+      loadDetail()
+    } else {
+      ElMessage.error(res.msg)
+    }
+  } finally {
+    acting.value = false
+  }
 }
 
-// 结束充电（提前离场退费）
-const endCharge = () => {
-  ElMessageBox.confirm('确认结束充电？将按实际时长结算费用', '提示', {
-    confirmButtonText: '确认结束',
-    type: 'warning'
-  }).then(() => {
-    // 模拟实际充电30分钟
-    const actualMinutes = 30
-    const pricePerMin = 0.02 // 对应单价
-    const refund = calcRefund(order.value.prePayAmount, pricePerMin, actualMinutes)
-
-    order.value.status = 2
-    order.value.endType = 2 // 用户提前结束
-    order.value.actualChargeFee = order.value.prePayAmount - refund
-    order.value.refundAmount = refund
-
-    ElMessage.success(`充电已结束，退费${refund.toFixed(2)}元已到账`)
-  })
+const stopCharge = async () => {
+  try {
+    await ElMessageBox.confirm('确认结束充电并按实际时长结算？', '结束充电',
+      { type: 'warning', confirmButtonText: '结束并结算' })
+  } catch { return }
+  const res = await orderApi.stop(order.value.id)
+  if (res.code === 200) {
+    ElMessage.success(`结算完成，实付 ￥${res.data.actualChargeFee}，退款 ￥${res.data.refundAmount}`)
+    loadDetail()
+  } else {
+    ElMessage.error(res.msg)
+  }
 }
+
+const cancel = async () => {
+  try {
+    await ElMessageBox.confirm('取消后预付款将全额退回账户余额，确认取消？', '取消预约',
+      { type: 'warning', confirmButtonText: '确认取消' })
+  } catch { return }
+  const res = await orderApi.cancel(order.value.id)
+  if (res.code === 200) {
+    ElMessage.success(`已取消，退款 ￥${res.data.refundAmount}`)
+    router.push('/orders')
+  } else {
+    ElMessage.error(res.msg)
+  }
+}
+
+onMounted(loadDetail)
 </script>
 
 <style scoped>
-.order-detail {
-  max-width: 600px;
-  margin: 0 auto;
-  padding: 20px;
-  background: #f5f7fa;
-  min-height: 100vh;
-}
-.order-card { margin-top: 20px; }
-.status-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 20px;
-  padding-bottom: 15px;
-  border-bottom: 1px solid #ebeef5;
-}
-.status-text { font-size: 20px; color: #409eff; font-weight: bold; }
-.order-no { color: #909399; font-size: 12px; }
+.detail-page { padding: 4px; }
+.page-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 18px; }
+.page-header h2 { margin: 0 0 8px; font-size: 22px; color: #303133; }
+.page-header p { margin: 0; font-size: 13px; color: #909399; }
+.header-ops { display: flex; gap: 10px; }
 
-.password-box {
-  text-align: center;
-  padding: 30px;
-  background: #ecf5ff;
-  border-radius: 8px;
-  margin-bottom: 20px;
-}
-.password-box .label { color: #606266; margin-bottom: 10px; }
-.password-box .password {
-  font-size: 36px;
-  font-weight: bold;
-  color: #409eff;
-  letter-spacing: 8px;
-}
-.password-box .tip { font-size: 12px; color: #909399; margin-top: 10px; }
+.panel { border-radius: 12px; margin-bottom: 18px; }
+.panel-title { font-size: 16px; font-weight: 600; color: #303133; }
 
-.info-section { margin-bottom: 20px; }
-.action-btns {
-  display: flex;
-  gap: 15px;
-  margin-top: 20px;
-}
-.action-btns .el-button { flex: 1; }
+.status-panel { background: #f7fbff; }
+.status-main { display: flex; justify-content: space-between; align-items: center; }
+.status-left { display: flex; flex-direction: column; gap: 10px; }
+.status-desc { font-size: 14px; color: #606266; }
+.pwd-box { text-align: center; background: #fff; border: 1px dashed #409eff; border-radius: 10px; padding: 12px 24px; }
+.pwd-label { font-size: 12px; color: #909399; }
+.pwd-value { font-size: 28px; font-weight: 700; letter-spacing: 6px; color: #409eff; }
+
+.fee-row { display: flex; justify-content: space-between; padding: 10px 0; font-size: 14px; color: #606266; }
+.fee-row b { color: #303133; }
+.fee-row .red { color: #f56c6c; }
+.fee-row .green { color: #67c23a; }
+.fee-total { display: flex; justify-content: space-between; align-items: center; font-size: 16px; }
+.fee-total b { font-size: 24px; color: #f56c6c; }
 </style>

@@ -1,134 +1,212 @@
 <template>
-  <div class="reserve-page">
-    <el-page-header @back="$router.back()" content="预约充电" />
+  <div class="reserve-page" v-loading="loading">
+    <div class="page-header">
+      <div>
+        <h2>预约充电</h2>
+        <p>{{ station.name }} · {{ station.address }}</p>
+      </div>
+      <el-button @click="$router.push('/station')">换个站点</el-button>
+    </div>
 
-    <el-card class="station-card" v-if="station">
-      <h3>{{ station.name }}</h3>
-      <p>地址：{{ station.address }}</p>
-      <p>单价：{{ station.price }}元/度 · {{ station.type }}</p>
-    </el-card>
+    <el-row :gutter="18">
+      <el-col :xs="24" :lg="15">
+        <el-card class="panel" shadow="never">
+          <template #header><span class="panel-title">选择预约时段</span></template>
 
-    <el-card class="form-card">
-      <h4>预约信息</h4>
-      <el-form :model="form" label-width="120px">
-        <el-form-item label="预计到达时间">
-          <el-date-picker
-            v-model="form.arriveTime"
-            type="datetime"
-            placeholder="选择到达时间"
-            format="YYYY-MM-DD HH:mm"
-            value-format="YYYY-MM-DD HH:mm:ss"
-            style="width: 100%"
-          />
-          <div class="tip">💡 可提前{{ rules.arriveBuffer }}分钟入场，超时{{ rules.arriveTimeout }}分钟自动取消</div>
-        </el-form-item>
+          <el-form label-width="110px" label-position="left">
+            <el-form-item label="预约到达时间">
+              <el-date-picker v-model="form.expectArrive" type="datetime"
+                placeholder="选择到站时间" format="YYYY-MM-DD HH:mm"
+                value-format="YYYY-MM-DDTHH:mm:ss" :disabled-date="disabledDate"
+                style="width: 100%" />
+            </el-form-item>
 
-        <el-form-item label="预计充电时长">
-          <el-select v-model="form.duration" placeholder="选择充电时长" style="width: 100%">
-            <el-option label="30分钟" :value="0.5" />
-            <el-option label="1小时" :value="1" />
-            <el-option label="1.5小时" :value="1.5" />
-            <el-option label="2小时" :value="2" />
-          </el-select>
-        </el-form-item>
+            <el-form-item label="预计充电时长">
+              <el-radio-group v-model="form.durationHours">
+                <el-radio-button :value="1">1 小时</el-radio-button>
+                <el-radio-button :value="2">2 小时</el-radio-button>
+                <el-radio-button :value="3">3 小时</el-radio-button>
+                <el-radio-button :value="4">4 小时</el-radio-button>
+              </el-radio-group>
+            </el-form-item>
 
-        <el-form-item label="预计离开时间">
-          <span>{{ expectLeaveTime || '请选择时间' }}</span>
-          <div class="tip">💡 充电结束后有{{ rules.leaveBuffer }}分钟免费离场缓冲</div>
-        </el-form-item>
+            <el-form-item label="桩型">
+              <el-radio-group v-model="form.portType">
+                <el-radio-button value="快充">快充（约 60kW）</el-radio-button>
+                <el-radio-button value="慢充">慢充（约 7kW）</el-radio-button>
+              </el-radio-group>
+            </el-form-item>
 
-        <el-form-item label="预估费用">
-          <span class="price">￥{{ totalFee }}</span>
-          <div class="tip">💡 提前结束按实际时长计费，未使用费用自动退回</div>
-        </el-form-item>
+            <el-form-item label="指定桩位">
+              <el-select v-model="form.pileId" placeholder="不选则由系统自动分配空闲桩" clearable style="width: 100%">
+                <el-option v-for="p in availablePiles" :key="p.id"
+                  :label="`${p.deviceNo} · ${p.pileType} · ${p.power}kW · ￥${p.price}/度`"
+                  :value="p.id" :disabled="p.status !== 0" />
+              </el-select>
+            </el-form-item>
+          </el-form>
 
-        <el-form-item>
-          <el-button type="primary" style="width: 100%" size="large" @click="submitReserve">
-            确认预约并支付
-          </el-button>
-        </el-form-item>
-      </el-form>
-    </el-card>
+          <el-divider />
+
+          <div class="pile-grid">
+            <div v-for="p in piles" :key="p.id" class="pile-chip"
+              :class="{ busy: p.status === 1, fault: p.status >= 2, active: form.pileId === p.id }"
+              @click="pickPile(p)">
+              <div class="chip-no">{{ p.deviceNo }}</div>
+              <div class="chip-status">{{ p.statusText }}</div>
+            </div>
+          </div>
+        </el-card>
+      </el-col>
+
+      <el-col :xs="24" :lg="9">
+        <el-card class="panel" shadow="never">
+          <template #header><span class="panel-title">费用预结算</span></template>
+          <div class="fee-row"><span>站点单价</span><b>￥{{ station.price }}/度</b></div>
+          <div class="fee-row"><span>桩位功率</span><b>{{ estimatePower }} kW</b></div>
+          <div class="fee-row"><span>预约时长</span><b>{{ form.durationHours }} 小时</b></div>
+          <div class="fee-row"><span>预计电量</span><b>{{ estimateKwh }} 度</b></div>
+          <el-divider />
+          <div class="fee-total"><span>预付金额</span><b>￥{{ estimateFee }}</b></div>
+          <div class="tip">预付款从账户余额扣除，充电结束后按实际时长结算，多付自动退回。</div>
+          <div class="balance-line">
+            当前余额：<b>￥{{ user.balance ?? 0 }}</b>
+            <el-link type="primary" :underline="false" @click="$router.push('/profile')">去充值</el-link>
+          </div>
+          <el-button type="primary" size="large" style="width: 100%; margin-top: 14px"
+            :loading="submitting" @click="submit">确认预约并支付</el-button>
+        </el-card>
+
+        <el-card class="panel" shadow="never">
+          <template #header><span class="panel-title">站点信息</span></template>
+          <div class="fee-row"><span>充电站</span><b>{{ station.name }}</b></div>
+          <div class="fee-row"><span>地址</span><b class="small">{{ station.address }}</b></div>
+          <div class="fee-row"><span>开放时间</span><b>{{ station.openTime || '24 小时' }}</b></div>
+          <div class="fee-row"><span>空闲桩</span><b>{{ station.freePiles }}/{{ station.totalPiles }}</b></div>
+        </el-card>
+      </el-col>
+    </el-row>
   </div>
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { mockData } from '../../utils/request'
-import { defaultRules, calcLeaveTime, formatTime, generatePassword } from '../../utils/common'
+import { stationApi, userApi, orderApi } from '../../api'
 
 const route = useRoute()
 const router = useRouter()
-const rules = ref(defaultRules)
-const station = ref(mockData.stations.find(s => s.id == route.params.stationId))
+const loading = ref(false)
+const submitting = ref(false)
+const station = ref({})
+const piles = ref([])
+const user = ref({})
 
 const form = ref({
-  arriveTime: '',
-  duration: 1
+  expectArrive: '',
+  durationHours: 1,
+  portType: '快充',
+  pileId: null
 })
 
-// 计算预计离开时间
-const expectLeaveTime = computed(() => {
-  if (!form.value.arriveTime || !form.value.duration) return ''
-  const leaveTime = calcLeaveTime(form.value.arriveTime, form.value.duration)
-  return formatTime(leaveTime)
+const availablePiles = computed(() => piles.value.filter(p => p.pileType === form.value.portType))
+const pickedPile = computed(() => piles.value.find(p => p.id === form.value.pileId))
+// 与后端一致：预付款 = 功率(kW) × 时长(h) × 单价(元/度)
+const estimatePower = computed(() => {
+  if (pickedPile.value) return pickedPile.value.power
+  return form.value.portType === '快充' ? 60 : 7
 })
+const estimateKwh = computed(() => (estimatePower.value * form.value.durationHours).toFixed(1))
+const estimateFee = computed(() =>
+  (estimatePower.value * form.value.durationHours * (station.value.price || 0)).toFixed(2))
 
-// 计算预估费用
-const totalFee = computed(() => {
-  if (!form.value.duration) return '0.00'
-  return (station.value.price * form.value.duration * 60 * 0.1).toFixed(2)
-})
+const disabledDate = (d) => d.getTime() < Date.now() - 86400000
 
-// 提交预约
-const submitReserve = () => {
-  if (!form.value.arriveTime || !form.value.duration) {
-    ElMessage.error('请完善预约信息')
+const pickPile = (p) => {
+  if (p.status !== 0) {
+    ElMessage.warning(`${p.deviceNo} 当前${p.statusText}，不可预约`)
     return
   }
-
-  // 模拟生成订单
-  const newOrder = {
-    id: 'ORD' + Date.now(),
-    stationName: station.value.name,
-    pileNo: 'A' + Math.floor(Math.random()*10),
-    password: generatePassword(),
-    expectArriveTime: form.value.arriveTime,
-    expectLeaveTime: expectLeaveTime.value,
-    prePayAmount: Number(totalFee.value),
-    actualChargeFee: 0,
-    refundAmount: 0,
-    status: 0,
-    endType: 0
-  }
-
-  mockData.orders.unshift(newOrder)
-  ElMessage.success('预约成功！预约密码已发送')
-  router.push(`/order/${newOrder.id}`)
+  form.value.pileId = p.id
+  form.value.portType = p.pileType
 }
+
+const loadData = async () => {
+  loading.value = true
+  try {
+    const [sRes, uRes] = await Promise.all([
+      stationApi.detail(route.params.stationId),
+      userApi.info()
+    ])
+    if (sRes.code === 200) {
+      station.value = sRes.data
+      piles.value = sRes.data.piles || []
+      form.value.portType = sRes.data.type || '快充'
+    }
+    if (uRes.code === 200) user.value = uRes.data
+    // 默认 30 分钟后到站
+    const t = new Date(Date.now() + 30 * 60000)
+    const pad = (n) => String(n).padStart(2, '0')
+    form.value.expectArrive = `${t.getFullYear()}-${pad(t.getMonth() + 1)}-${pad(t.getDate())}T${pad(t.getHours())}:${pad(t.getMinutes())}:00`
+  } finally {
+    loading.value = false
+  }
+}
+
+const submit = async () => {
+  if (!form.value.expectArrive) return ElMessage.error('请选择预约到达时间')
+  if (Number(user.value.balance || 0) < Number(estimateFee.value)) {
+    return ElMessage.error('账户余额不足，请先充值')
+  }
+  submitting.value = true
+  try {
+    const res = await orderApi.create({
+      stationId: Number(route.params.stationId),
+      expectArrive: form.value.expectArrive,
+      durationHours: form.value.durationHours,
+      portType: form.value.portType,
+      pileId: form.value.pileId
+    })
+    if (res.code === 200) {
+      ElMessage.success(`预约成功，桩位 ${res.data.pileNo}，充电密码 ${res.data.password}`)
+      router.push(`/order/${res.data.id}`)
+    } else {
+      ElMessage.error(res.msg)
+    }
+  } finally {
+    submitting.value = false
+  }
+}
+
+onMounted(loadData)
 </script>
 
 <style scoped>
-.reserve-page {
-  max-width: 600px;
-  margin: 0 auto;
-  padding: 20px;
-  background: #f5f7fa;
-  min-height: 100vh;
+.reserve-page { padding: 4px; }
+.page-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 18px; }
+.page-header h2 { margin: 0 0 8px; font-size: 22px; color: #303133; }
+.page-header p { margin: 0; font-size: 13px; color: #909399; }
+.panel { border-radius: 12px; margin-bottom: 18px; }
+.panel-title { font-size: 16px; font-weight: 600; color: #303133; }
+
+.pile-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(90px, 1fr)); gap: 10px; }
+.pile-chip {
+  border: 1px solid #dcdfe6; border-radius: 8px; padding: 10px; text-align: center;
+  cursor: pointer; transition: all 0.2s; background: #fff;
 }
-.station-card, .form-card {
-  margin-top: 20px;
-}
-.tip {
-  font-size: 12px;
-  color: #909399;
-  margin-top: 5px;
-}
-.price {
-  font-size: 24px;
-  color: #f56c6c;
-  font-weight: bold;
-}
+.pile-chip:hover { border-color: #409eff; }
+.pile-chip.active { border-color: #409eff; background: #ecf5ff; }
+.pile-chip.busy { background: #fdf6ec; border-color: #f5dab1; cursor: not-allowed; }
+.pile-chip.fault { background: #fef0f0; border-color: #fbc4c4; cursor: not-allowed; }
+.chip-no { font-size: 14px; font-weight: 600; color: #303133; }
+.chip-status { font-size: 12px; color: #909399; margin-top: 4px; }
+
+.fee-row { display: flex; justify-content: space-between; padding: 9px 0; font-size: 14px; color: #606266; }
+.fee-row b { color: #303133; font-weight: 600; }
+.fee-row .small { font-weight: 400; max-width: 60%; text-align: right; }
+.fee-total { display: flex; justify-content: space-between; align-items: center; font-size: 16px; }
+.fee-total b { font-size: 26px; color: #f56c6c; }
+.tip { font-size: 12px; color: #909399; line-height: 1.6; margin-top: 10px; }
+.balance-line { font-size: 13px; color: #606266; margin-top: 10px; display: flex; gap: 10px; align-items: center; }
 </style>

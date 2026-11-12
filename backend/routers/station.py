@@ -1,11 +1,16 @@
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 from database import get_db
-from models.station import Station
+from services import station_service
 
 router = APIRouter(prefix="/station", tags=["站点模块"])
 
-@router.get("/list")
-def list_station(db:Session=Depends(get_db)):
-    data = db.query(Station).all()
-    return {"code":200,"data":data}
+
+@router.get("/list", summary="站点列表（带桩位聚合）")
+def list_station(keyword: str | None = None, db: Session = Depends(get_db)):
+    return station_service.list_stations(keyword, db)
+
+
+@router.get("/{station_id}", summary="站点详情（含桩位）")
+def detail(station_id: int, db: Session = Depends(get_db)):
+    return station_service.station_detail(station_id, db)

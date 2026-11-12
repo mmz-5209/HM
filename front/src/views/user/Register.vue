@@ -3,45 +3,24 @@
     <el-card class="register-card">
       <h2 class="title">用户注册</h2>
       <el-form :model="registerForm" label-width="90px" @submit.prevent autocomplete="off">
-        <!-- 隐藏假输入框，阻止自动填充 -->
         <input style="display:none" type="text" />
         <input style="display:none" type="password" />
 
         <el-form-item label="用户名">
-          <el-input
-            v-model="registerForm.username"
-            placeholder="请设置用户名"
-            clearable
-            autocomplete="off"
-            name="user-register-username"
-          />
+          <el-input v-model="registerForm.username" placeholder="请设置用户名" clearable
+            autocomplete="off" name="user-register-username" />
         </el-form-item>
 
         <el-form-item label="手机号">
-          <el-input
-            v-model="registerForm.phone"
-            placeholder="请输入手机号"
-            maxlength="11"
-            clearable
-            autocomplete="off"
-            name="user-register-phone"
-          />
+          <el-input v-model="registerForm.phone" placeholder="请输入手机号" maxlength="11" clearable
+            autocomplete="off" name="user-register-phone" />
         </el-form-item>
 
         <el-form-item label="验证码">
-          <el-input
-            v-model="registerForm.code"
-            placeholder="请输入6位验证码"
-            style="width: 65%"
-            autocomplete="off"
-            name="user-register-code"
-          >
+          <el-input v-model="registerForm.code" placeholder="请输入6位验证码" style="width: 65%"
+            autocomplete="off" name="user-register-code">
             <template #append>
-              <el-button
-                :disabled="countdown > 0"
-                @click="sendCode"
-                native-type="button"
-              >
+              <el-button :disabled="countdown > 0" @click="sendCode" native-type="button">
                 {{ countdown > 0 ? `${countdown}s后重发` : '获取验证码' }}
               </el-button>
             </template>
@@ -49,33 +28,18 @@
         </el-form-item>
 
         <el-form-item label="设置密码">
-          <el-input
-            v-model="registerForm.password"
-            type="password"
-            placeholder="请设置6-16位密码"
-            show-password
-            clearable
-            autocomplete="new-password"
-            name="user-register-password"
-          />
+          <el-input v-model="registerForm.password" type="password" placeholder="请设置6-16位密码"
+            show-password clearable autocomplete="new-password" name="user-register-password" />
         </el-form-item>
 
         <el-form-item label="确认密码">
-          <el-input
-            v-model="registerForm.confirmPassword"
-            type="password"
-            placeholder="请再次输入密码"
-            show-password
-            clearable
-            autocomplete="new-password"
-            name="user-register-confirm"
-          />
+          <el-input v-model="registerForm.confirmPassword" type="password" placeholder="请再次输入密码"
+            show-password clearable autocomplete="new-password" name="user-register-confirm" />
         </el-form-item>
 
         <el-form-item>
-          <el-button type="primary" style="width: 100%" native-type="button" @click="handleRegister">
-            注 册
-          </el-button>
+          <el-button type="primary" style="width: 100%" native-type="button"
+            :loading="loading" @click="handleRegister">注 册</el-button>
         </el-form-item>
       </el-form>
 
@@ -91,9 +55,12 @@
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
+import { userApi } from '../../api'
 
 const router = useRouter()
 const countdown = ref(0)
+const loading = ref(false)
+
 const registerForm = ref({
   username: '',
   phone: '',
@@ -102,41 +69,44 @@ const registerForm = ref({
   confirmPassword: ''
 })
 
-// 发送验证码
-const sendCode = () => {
+const sendCode = async () => {
   if (!/^1[3-9]\d{9}$/.test(registerForm.value.phone)) {
     ElMessage.error('请输入正确的手机号')
     return
   }
-  ElMessage.success('验证码已发送（测试码：123456）')
-  countdown.value = 60
-  const timer = setInterval(() => {
-    countdown.value--
-    if (countdown.value <= 0) clearInterval(timer)
-  }, 1000)
+  const res = await userApi.sendCode(registerForm.value.phone)
+  if (res.code === 200) {
+    ElMessage.success(`验证码已发送（测试码 ${res.data.code}）`)
+    countdown.value = 60
+    const timer = setInterval(() => {
+      countdown.value--
+      if (countdown.value <= 0) clearInterval(timer)
+    }, 1000)
+  } else {
+    ElMessage.error(res.msg)
+  }
 }
 
-// 注册提交
-const handleRegister = () => {
+const handleRegister = async () => {
   const { username, phone, code, password, confirmPassword } = registerForm.value
-
   if (!username.trim()) return ElMessage.error('请输入用户名')
   if (!/^1[3-9]\d{9}$/.test(phone)) return ElMessage.error('请输入正确的手机号')
-  if (code !== '123456') return ElMessage.error('验证码错误')
+  if (!code) return ElMessage.error('请输入验证码')
   if (password.length < 6 || password.length > 16) return ElMessage.error('密码长度为6-16位')
   if (password !== confirmPassword) return ElMessage.error('两次输入的密码不一致')
 
-  // 读取已注册用户，避免重复
-  const userList = JSON.parse(localStorage.getItem('userList') || '[]')
-  const isExist = userList.some(u => u.phone === phone || u.username === username)
-  if (isExist) return ElMessage.error('该手机号或用户名已被注册')
-
-  // 保存用户信息
-  userList.push({ username, phone, password })
-  localStorage.setItem('userList', JSON.stringify(userList))
-
-  ElMessage.success('注册成功，请登录')
-  router.push('/login')
+  loading.value = true
+  try {
+    const res = await userApi.register({ username, phone, code, password })
+    if (res.code === 200) {
+      ElMessage.success('注册成功，请登录')
+      router.push('/login')
+    } else {
+      ElMessage.error(res.msg)
+    }
+  } finally {
+    loading.value = false
+  }
 }
 </script>
 
@@ -146,7 +116,6 @@ const handleRegister = () => {
   display: flex;
   align-items: center;
   justify-content: center;
-  /* 同款背景图 + 遮罩 */
   background: linear-gradient(rgba(0, 0, 0, 0.35), rgba(0, 0, 0, 0.35)),
               url('../../assets/images/charging-bg.jpg') no-repeat center center;
   background-size: cover;
@@ -159,9 +128,9 @@ const handleRegister = () => {
 }
 .title {
   text-align: center;
-  margin-bottom: 25px;
+  margin-bottom: 20px;
   color: #409eff;
-  font-size: 22px;
+  font-size: 24px;
   font-weight: 600;
 }
 .footer-link {
@@ -170,9 +139,5 @@ const handleRegister = () => {
   color: #606266;
   margin-top: 10px;
 }
-.footer-link a {
-  color: #409eff;
-  text-decoration: none;
-  margin-left: 5px;
-}
+.footer-link a { color: #409eff; text-decoration: none; margin-left: 5px; }
 </style>

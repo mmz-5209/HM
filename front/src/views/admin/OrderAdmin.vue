@@ -1,98 +1,148 @@
 <template>
   <div class="order-admin">
-    <!-- 复用侧边栏，同上，省略重复代码 -->
-    <el-container>
-      <el-aside width="200px" class="aside">
-        <!-- 同Dashboard的侧边栏 -->
-        <div class="logo">运营后台</div>
-        <el-menu default-active="/admin/order" router background-color="#304156" text-color="#bfcbd9" active-text-color="#409eff">
-          <el-menu-item index="/admin/dashboard">数据看板</el-menu-item>
-          <el-menu-item index="/admin/station">站点设备管理</el-menu-item>
-          <el-menu-item index="/admin/order">订单管理</el-menu-item>
-          <el-menu-item index="/admin/rule">规则配置</el-menu-item>
-        </el-menu>
-      </el-aside>
+    <div class="page-header">
+      <div><h2>订单管理</h2><p>共 {{ total }} 条订单，可人工核销、取消并退款</p></div>
+      <div class="tools">
+        <el-input v-model="orderNo" placeholder="订单号搜索" clearable style="width: 190px"
+          @keyup.enter="load" @clear="load" />
+        <el-select v-model="status" style="width: 140px" @change="load">
+          <el-option label="全部状态" value="all" />
+          <el-option label="待核销" value="0" />
+          <el-option label="充电中" value="1" />
+          <el-option label="已完成" value="2" />
+          <el-option label="已取消" value="3" />
+        </el-select>
+        <el-button type="primary" @click="load">查询</el-button>
+      </div>
+    </div>
 
-      <el-container>
-        <el-header class="header">
-          <span>订单管理</span>
-        </el-header>
-        <el-main class="main">
-          <!-- 筛选区 -->
-          <el-card class="filter-card">
-            <el-row :gutter="20">
-              <el-col :span="6">
-                <el-input v-model="search.orderNo" placeholder="订单号" clearable />
-              </el-col>
-              <el-col :span="6">
-                <el-select v-model="search.status" placeholder="订单状态" clearable style="width: 100%">
-                  <el-option label="待核销" :value="0" />
-                  <el-option label="充电中" :value="1" />
-                  <el-option label="已完成" :value="2" />
-                  <el-option label="已取消" :value="3" />
-                </el-select>
-              </el-col>
-              <el-col :span="6">
-                <el-button type="primary">查询</el-button>
-                <el-button>重置</el-button>
-              </el-col>
-            </el-row>
-          </el-card>
+    <el-card class="panel" shadow="never">
+      <el-table :data="list" v-loading="loading" style="width: 100%">
+        <el-table-column prop="orderNo" label="订单号" width="175" />
+        <el-table-column prop="userPhone" label="用户" width="130" />
+        <el-table-column prop="stationName" label="充电站" min-width="170" />
+        <el-table-column prop="pileNo" label="桩位" width="90" />
+        <el-table-column prop="expectArriveTime" label="预约到达" width="170" />
+        <el-table-column label="金额" width="100">
+          <template #default="{ row }"><span class="money">￥{{ row.amount }}</span></template>
+        </el-table-column>
+        <el-table-column prop="statusText" label="状态" width="95">
+          <template #default="{ row }">
+            <el-tag size="small" :type="['warning','success','info','danger'][row.status]">{{ row.statusText }}</el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column label="操作" width="240">
+          <template #default="{ row }">
+            <el-button size="small" @click="openDetail(row)">详情</el-button>
+            <el-button v-if="row.status === 0" size="small" type="primary" @click="verify(row)">核销</el-button>
+            <el-button v-if="row.status === 0 || row.status === 1" size="small" type="danger" plain
+              @click="cancel(row)">取消</el-button>
+          </template>
+        </el-table-column>
+        <template #empty><el-empty description="暂无订单" /></template>
+      </el-table>
 
-          <!-- 订单表格 -->
-          <el-card style="margin-top: 20px;">
-            <el-table :data="orderList" border stripe>
-              <el-table-column prop="id" label="订单号" width="180" />
-              <el-table-column prop="stationName" label="站点名称" />
-              <el-table-column prop="pileNo" label="桩位" width="80" />
-              <el-table-column prop="password" label="预约密码" width="100" />
-              <el-table-column prop="expectArriveTime" label="预计到达" width="160" />
-              <el-table-column prop="prePayAmount" label="预支付" width="100">
-                <template #default="scope">￥{{ scope.row.prePayAmount }}</template>
-              </el-table-column>
-              <el-table-column prop="status" label="状态" width="100">
-                <template #default="scope">
-                  <el-tag :type="statusType[scope.row.status]">
-                    {{ statusText[scope.row.status] }}
-                  </el-tag>
-                </template>
-              </el-table-column>
-              <el-table-column label="操作" width="200" fixed="right">
-                <template #default="scope">
-                  <el-button size="small" type="primary" link>详情</el-button>
-                  <el-button size="small" type="warning" link>手动核销</el-button>
-                  <el-button size="small" type="danger" link>取消订单</el-button>
-                </template>
-              </el-table-column>
-            </el-table>
+      <el-pagination v-if="total > size" style="margin-top: 16px; justify-content: flex-end"
+        layout="total, prev, pager, next" :total="total" :page-size="size"
+        v-model:current-page="page" @current-change="load" />
+    </el-card>
 
-            <el-pagination
-              style="margin-top: 20px; text-align: right;"
-              :total="orderList.length"
-              :page-size="10"
-              layout="total, prev, pager, next"
-            />
-          </el-card>
-        </el-main>
-      </el-container>
-    </el-container>
+    <el-dialog v-model="detailDialog" title="订单详情" width="560px">
+      <el-descriptions :column="2" border>
+        <el-descriptions-item label="订单号">{{ current.orderNo }}</el-descriptions-item>
+        <el-descriptions-item label="状态">{{ current.statusText }}</el-descriptions-item>
+        <el-descriptions-item label="用户">{{ current.userPhone }}</el-descriptions-item>
+        <el-descriptions-item label="桩位">{{ current.pileNo }}</el-descriptions-item>
+        <el-descriptions-item label="充电站">{{ current.stationName }}</el-descriptions-item>
+        <el-descriptions-item label="充电密码">{{ current.password }}</el-descriptions-item>
+        <el-descriptions-item label="预约到达">{{ current.expectArriveTime }}</el-descriptions-item>
+        <el-descriptions-item label="预计离场">{{ current.expectLeaveTime }}</el-descriptions-item>
+        <el-descriptions-item label="预付金额">￥{{ current.prePayAmount }}</el-descriptions-item>
+        <el-descriptions-item label="实际费用">￥{{ current.actualChargeFee }}</el-descriptions-item>
+        <el-descriptions-item label="退款金额">￥{{ current.refundAmount }}</el-descriptions-item>
+        <el-descriptions-item label="下单时间">{{ current.createTime }}</el-descriptions-item>
+      </el-descriptions>
+    </el-dialog>
   </div>
 </template>
 
 <script setup>
-import { ref } from 'vue'
-import { mockData } from '../../utils/request'
+import { ref, onMounted } from 'vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { adminApi } from '../../api'
 
-const search = ref({ orderNo: '', status: '' })
-const orderList = ref(mockData.orders)
-const statusText = { 0: '待核销', 1: '充电中', 2: '已完成', 3: '已取消' }
-const statusType = { 0: 'warning', 1: 'primary', 2: 'success', 3: 'info' }
+const loading = ref(false)
+const list = ref([])
+const total = ref(0)
+const page = ref(1)
+const size = ref(10)
+const orderNo = ref('')
+const status = ref('all')
+const detailDialog = ref(false)
+const current = ref({})
+
+const load = async () => {
+  loading.value = true
+  try {
+    const res = await adminApi.orders({
+      orderNo: orderNo.value,
+      status: status.value,
+      page: page.value,
+      size: size.value
+    })
+    if (res.code === 200) {
+      list.value = res.data.list
+      total.value = res.data.total
+    } else {
+      ElMessage.error(res.msg)
+    }
+  } finally {
+    loading.value = false
+  }
+}
+
+const openDetail = (row) => {
+  current.value = row
+  detailDialog.value = true
+}
+
+const verify = async (row) => {
+  try {
+    await ElMessageBox.confirm(`确认核销订单 ${row.orderNo} 并开始充电？`, '人工核销',
+      { type: 'warning', confirmButtonText: '确认核销' })
+  } catch { return }
+  const res = await adminApi.verifyOrder({ orderId: row.id })
+  if (res.code === 200) {
+    ElMessage.success('核销成功，订单进入充电中')
+    load()
+  } else {
+    ElMessage.error(res.msg)
+  }
+}
+
+const cancel = async (row) => {
+  try {
+    await ElMessageBox.confirm('取消后预付款将退回用户余额，确认取消该订单？', '取消订单',
+      { type: 'warning', confirmButtonText: '确认取消' })
+  } catch { return }
+  const res = await adminApi.cancelOrder(row.id)
+  if (res.code === 200) {
+    ElMessage.success(`已取消，退款 ￥${res.data.refundAmount}`)
+    load()
+  } else {
+    ElMessage.error(res.msg)
+  }
+}
+
+onMounted(load)
 </script>
 
 <style scoped>
-/* 同Dashboard的布局样式 */
-.aside { background: #304156; height: 100vh; position: fixed; left: 0; top: 0; }
-.logo { height: 60px; line-height: 60px; text-align: center; color: #fff; font-size: 18px; font-weight: bold; background: #2b2f3a; }
-.header { background: #fff; display: flex; align-items: center; border-bottom: 1px solid #ebeef5; margin-left: 200px; }
-.main { background: #f0f2f5; margin-left: 200px; }
+.order-admin { padding: 4px; }
+.page-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 18px; }
+.page-header h2 { margin: 0 0 8px; font-size: 22px; color: #303133; }
+.page-header p { margin: 0; font-size: 13px; color: #909399; }
+.tools { display: flex; gap: 10px; }
+.panel { border-radius: 12px; }
+.money { color: #f56c6c; font-weight: 600; }
 </style>

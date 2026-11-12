@@ -1,59 +1,32 @@
 import axios from 'axios'
-import { ElMessage } from 'element-plus'
 
 const service = axios.create({
   baseURL: '/api',
-  timeout: 5000
+  timeout: 10000
 })
 
-// 请求拦截器
+// 请求拦截：把登录态带到后端
 service.interceptors.request.use(config => {
-  config.headers['Authorization'] = localStorage.getItem('userPhone') || ''
+  const phone = localStorage.getItem('userPhone')
+  if (phone) {
+    // 后端 utils/deps.py 读取 Authorization 头里的手机号来定位当前用户
+    config.headers['Authorization'] = phone
+    config.headers['user-phone'] = phone // 兼容旧写法
+  }
+  const adminToken = localStorage.getItem('adminToken')
+  if (adminToken) {
+    config.headers['admin-token'] = adminToken
+  }
   return config
 })
 
-// 响应拦截器
+// 响应拦截：直接返回 { code, msg, data }
 service.interceptors.response.use(
   res => res.data,
   err => {
-    ElMessage.error(err.message || '请求失败')
-    return Promise.reject(err)
+    const detail = err.response?.data?.detail || err.response?.data?.msg || err.message
+    return Promise.reject(new Error(detail))
   }
 )
 
 export default service
-
-// ==================== 内置Mock数据（无需后端直接运行） ====================
-export const mockData = {
-  // 站点列表
-  stations: [
-    { id: 1, name: '渝北中央公园充电站', address: '重庆市渝北区中央公园', totalPiles: 8, freePiles: 5, price: 1.2, type: '快充', status: 1 },
-    { id: 2, name: '沙坪坝三峡广场站', address: '重庆市沙坪坝区三峡广场', totalPiles: 12, freePiles: 3, price: 1.0, type: '慢充', status: 1 },
-    { id: 3, name: '江北观音桥站', address: '重庆市江北区观音桥', totalPiles: 10, freePiles: 0, price: 1.5, type: '快充', status: 1 }
-  ],
-  // 订单列表
-  orders: [
-    {
-      id: 'ORD20261105001',
-      stationName: '渝北中央公园充电站',
-      pileNo: 'A03',
-      password: '382910',
-      expectArriveTime: '2026-11-05 14:00:00',
-      expectLeaveTime: '2026-11-05 15:30:00',
-      prePayAmount: 108,
-      actualChargeFee: 0,
-      refundAmount: 0,
-      status: 0, // 0待核销 1充电中 2已完成 3已取消
-      endType: 0
-    }
-  ],
-  // 用户信息
-  userInfo: {
-    phone: '13800138000',
-    nickname: '充电用户',
-    balance: 200.50,
-    carList: [
-      { id: 1, plateNum: '渝A12345', type: '特斯拉Model 3', connector: '国标快充' }
-    ]
-  }
-}

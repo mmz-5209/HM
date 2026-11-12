@@ -2,38 +2,23 @@
   <div class="admin-login-container">
     <el-card class="login-card">
       <h2 class="title">充电桩运营管理后台</h2>
-      <!-- 表单加autocomplete="off" -->
       <el-form :model="loginForm" label-width="90px" @submit.prevent autocomplete="off">
-        <!-- 隐藏的假输入框，误导浏览器，阻止自动填充 -->
         <input style="display: none" type="text" />
         <input style="display: none" type="password" />
 
         <el-form-item label="管理员账号">
-          <el-input
-            v-model="loginForm.username"
-            placeholder="请输入管理员账号"
-            clearable
-            autocomplete="off"
-            name="admin-username"
-          />
+          <el-input v-model="loginForm.username" placeholder="请输入管理员账号" clearable
+            autocomplete="off" name="admin-username" />
         </el-form-item>
 
         <el-form-item label="登录密码">
-          <el-input
-            v-model="loginForm.password"
-            type="password"
-            placeholder="请输入登录密码"
-            show-password
-            clearable
-            autocomplete="new-password"
-            name="admin-password"
-          />
+          <el-input v-model="loginForm.password" type="password" placeholder="请输入登录密码"
+            show-password clearable autocomplete="new-password" name="admin-password" />
         </el-form-item>
 
         <el-form-item>
-          <el-button type="primary" style="width: 100%" native-type="button" @click="handleLogin">
-            登 录
-          </el-button>
+          <el-button type="primary" style="width: 100%" native-type="button"
+            :loading="loading" @click="handleLogin">登 录</el-button>
         </el-form-item>
 
         <div class="back-entry">
@@ -48,27 +33,30 @@
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
+import { adminApi } from '../../api'
 
 const router = useRouter()
-const loginForm = ref({
-  username: '',
-  password: ''
-})
+const loading = ref(false)
+const loginForm = ref({ username: 'admin', password: '' })
 
-const handleLogin = () => {
+const handleLogin = async () => {
   if (!loginForm.value.username || !loginForm.value.password) {
     ElMessage.error('请输入账号和密码')
     return
   }
-  if (
-    loginForm.value.username === 'admin' &&
-    loginForm.value.password === '123456'
-  ) {
-    localStorage.setItem('adminToken', 'admin-token')
-    ElMessage.success('登录成功')
-    router.push('/admin/dashboard')
-  } else {
-    ElMessage.error('账号或密码错误')
+  loading.value = true
+  try {
+    const res = await adminApi.login(loginForm.value.username, loginForm.value.password)
+    if (res.code === 200) {
+      localStorage.setItem('adminToken', res.data.token)
+      localStorage.setItem('adminName', res.data.username)
+      ElMessage.success('登录成功')
+      router.push('/admin/dashboard')
+    } else {
+      ElMessage.error(res.msg)
+    }
+  } finally {
+    loading.value = false
   }
 }
 </script>
@@ -96,16 +84,7 @@ const handleLogin = () => {
   font-size: 22px;
   font-weight: 600;
 }
-.back-entry {
-  text-align: center;
-  margin-top: 10px;
-}
-.back-entry a {
-  color: #909399;
-  text-decoration: none;
-  font-size: 14px;
-}
-.back-entry a:hover {
-  color: #409eff;
-}
+.back-entry { text-align: center; margin-top: 10px; }
+.back-entry a { color: #909399; text-decoration: none; font-size: 14px; }
+.back-entry a:hover { color: #409eff; }
 </style>

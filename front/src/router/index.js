@@ -1,22 +1,49 @@
 import { createRouter, createWebHistory } from 'vue-router'
+import UserLayout from '../layout/UserLayout.vue'
+import AdminLayout from '../layout/AdminLayout.vue'
 
 const routes = [
-  // ========== 用户端页面 ==========
+  // ========== 登录注册页 ==========
   { path: '/login', component: () => import('../views/user/Login.vue') },
   { path: '/register', component: () => import('../views/user/Register.vue') },
-  { path: '/', redirect: '/home' },
-  { path: '/home', component: () => import('../views/user/Home.vue') },
-  { path: '/reserve/:stationId', component: () => import('../views/user/Reserve.vue') },
-  { path: '/orders', component: () => import('../views/user/OrderList.vue') },
-  { path: '/order/:orderId', component: () => import('../views/user/OrderDetail.vue') },
-  { path: '/profile', component: () => import('../views/user/Profile.vue') },
-
-  // ========== 管理端页面 ==========
   { path: '/admin/login', component: () => import('../views/admin/Login.vue') },
-  { path: '/admin/dashboard', component: () => import('../views/admin/Dashboard.vue') },
-  { path: '/admin/station', component: () => import('../views/admin/Station.vue') },
-  { path: '/admin/order', component: () => import('../views/admin/OrderAdmin.vue') },
-  { path: '/admin/rule', component: () => import('../views/admin/RuleConfig.vue') },
+
+  // ========== 用户端（带侧边栏）==========
+  {
+    path: '/',
+    component: UserLayout,
+    redirect: '/home',
+    children: [
+      { path: 'home', component: () => import('../views/user/Home.vue') },
+      { path: 'station', component: () => import('../views/user/Station.vue') },
+      { path: 'reserve/:stationId', component: () => import('../views/user/Reserve.vue') },
+      { path: 'orders', component: () => import('../views/user/OrderList.vue') },
+      { path: 'order/:orderId', component: () => import('../views/user/OrderDetail.vue') },
+      { path: 'record', component: () => import('../views/user/Record.vue') },
+      { path: 'fault', component: () => import('../views/user/Fault.vue') },
+      { path: 'favorite', component: () => import('../views/user/Favorite.vue') },
+      { path: 'profile', component: () => import('../views/user/Profile.vue') },
+      // ========== 👇 新增：充电桩地图路由 ==========
+      { path: 'map', component: () => import('../views/user/Map.vue') },
+    ]
+  },
+
+  // ========== 管理端（带侧边栏）==========
+  {
+    path: '/admin',
+    component: AdminLayout,
+    redirect: '/admin/dashboard',
+    children: [
+      { path: 'dashboard', component: () => import('../views/admin/Dashboard.vue') },
+      { path: 'user', component: () => import('../views/admin/UserManage.vue') },
+      { path: 'station', component: () => import('../views/admin/Station.vue') },
+      { path: 'order', component: () => import('../views/admin/OrderAdmin.vue') },
+      { path: 'fault', component: () => import('../views/admin/FaultManage.vue') },
+      { path: 'finance', component: () => import('../views/admin/Finance.vue') },
+      { path: 'rule', component: () => import('../views/admin/RuleConfig.vue') },
+      { path: 'setting', component: () => import('../views/admin/SystemSetting.vue') },
+    ]
+  },
 ]
 
 const router = createRouter({
@@ -24,34 +51,20 @@ const router = createRouter({
   routes
 })
 
-// 两端完全隔离的路由守卫，互不干扰
+// 路由守卫
 router.beforeEach((to, from, next) => {
   const userIsLogin = localStorage.getItem('userPhone')
   const adminIsLogin = localStorage.getItem('adminToken')
 
-  // 1. 先处理所有管理端路径
+  // 管理端路径
   if (to.path.startsWith('/admin')) {
-    // 管理端登录页直接放行
-    if (to.path === '/admin/login') {
-      return next()
-    }
-    // 未登录跳管理端登录页
-    if (!adminIsLogin) {
-      return next('/admin/login')
-    }
-    return next()
+    if (to.path === '/admin/login') return next()
+    return adminIsLogin ? next() : next('/admin/login')
   }
 
-  // 2. 处理用户端路径
-  // 用户登录页、注册页直接放行
-  if (to.path === '/login' || to.path === '/register') {
-    return next()
-  }
-  // 未登录跳用户登录页
-  if (!userIsLogin) {
-    return next('/login')
-  }
-  next()
+  // 用户端路径
+  if (to.path === '/login' || to.path === '/register') return next()
+  return userIsLogin ? next() : next('/login')
 })
 
 export default router

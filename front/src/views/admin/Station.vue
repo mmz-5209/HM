@@ -1,145 +1,297 @@
 <template>
   <div class="station-admin">
-    <el-container>
-      <!-- 左侧侧边栏 -->
-      <el-aside width="200px" class="aside">
-        <div class="logo">运营后台</div>
-        <el-menu
-          default-active="/admin/station"
-          router
-          background-color="#304156"
-          text-color="#bfcbd9"
-          active-text-color="#409eff"
-        >
-          <el-menu-item index="/admin/dashboard">数据看板</el-menu-item>
-          <el-menu-item index="/admin/station">站点设备管理</el-menu-item>
-          <el-menu-item index="/admin/order">订单管理</el-menu-item>
-          <el-menu-item index="/admin/rule">规则配置</el-menu-item>
-        </el-menu>
-      </el-aside>
+    <div class="page-header">
+      <div><h2>站点与设备管理</h2><p>共 {{ stations.length }} 个站点，{{ totalPiles }} 个桩位</p></div>
+      <div class="tools">
+        <el-input v-model="keyword" placeholder="搜索站点" clearable style="width: 200px"
+          @keyup.enter="load" @clear="load" />
+        <el-button @click="load">刷新</el-button>
+        <el-button type="primary" @click="openStation()">新增站点</el-button>
+      </div>
+    </div>
 
-      <el-container>
-        <!-- 顶部头部 -->
-        <el-header class="header">
-          <span>站点设备管理</span>
-          <el-button type="primary" @click="handleAdd">新增站点</el-button>
-        </el-header>
+    <el-card class="panel" shadow="never">
+      <el-table :data="stations" v-loading="loading" style="width: 100%">
+        <el-table-column prop="id" label="ID" width="70" />
+        <el-table-column prop="name" label="站点名称" min-width="180" />
+        <el-table-column prop="address" label="地址" min-width="220" show-overflow-tooltip />
+        <el-table-column prop="type" label="主桩型" width="100">
+          <template #default="{ row }">
+            <el-tag size="small" :type="row.type === '快充' ? 'danger' : 'success'" effect="plain">{{ row.type }}</el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column label="桩位" width="120">
+          <template #default="{ row }">
+            <span class="green">{{ row.freePiles }}</span> / {{ row.totalPiles }}
+          </template>
+        </el-table-column>
+        <el-table-column label="单价" width="100">
+          <template #default="{ row }">￥{{ row.price }}/度</template>
+        </el-table-column>
+        <el-table-column label="状态" width="100">
+          <template #default="{ row }">
+            <el-tag size="small" :type="row.status === 1 ? 'success' : 'info'">
+              {{ row.status === 1 ? '运营中' : '已下线' }}
+            </el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column label="操作" width="360">
+          <template #default="{ row }">
+            <el-button size="small" @click="openPiles(row)">桩位</el-button>
+            <el-button size="small" @click="openStation(row)">编辑</el-button>
+            <el-button size="small" :type="row.status === 1 ? 'warning' : 'success'" plain
+              @click="toggleStation(row)">{{ row.status === 1 ? '下线' : '上线' }}</el-button>
+            <el-button size="small" type="danger" plain @click="removeStation(row)">删除</el-button>
+          </template>
+        </el-table-column>
+        <template #empty><el-empty description="暂无站点" /></template>
+      </el-table>
+    </el-card>
 
-        <!-- 主内容区 -->
-        <el-main class="main">
-          <el-card>
-            <el-table :data="stationList" border stripe style="width: 100%">
-              <el-table-column prop="id" label="站点ID" width="80" align="center" />
-              <el-table-column prop="name" label="站点名称" />
-              <el-table-column prop="address" label="站点地址" />
-              <el-table-column prop="type" label="桩型" width="80" align="center" />
-              <el-table-column prop="totalPiles" label="总桩数" width="80" align="center" />
-              <el-table-column prop="freePiles" label="空闲数" width="80" align="center" />
-              <el-table-column prop="price" label="单价(元/度)" width="110" align="center" />
-              <el-table-column label="运营状态" width="100" align="center">
-                <template #default="scope">
-                  <el-tag :type="scope.row.status === 1 ? 'success' : 'danger'">
-                    {{ scope.row.status === 1 ? '运营中' : '已下线' }}
-                  </el-tag>
-                </template>
-              </el-table-column>
-              <el-table-column label="操作" width="220" align="center" fixed="right">
-                <template #default="scope">
-                  <el-button size="small" type="primary" link @click="handleEdit(scope.row)">编辑</el-button>
-                  <el-button size="small" type="warning" link @click="handlePile(scope.row)">桩位管理</el-button>
-                  <el-button
-                    size="small"
-                    :type="scope.row.status === 1 ? 'danger' : 'success'"
-                    link
-                    @click="toggleStatus(scope.row)"
-                  >
-                    {{ scope.row.status === 1 ? '下线' : '上线' }}
-                  </el-button>
-                </template>
-              </el-table-column>
-            </el-table>
+    <!-- 站点编辑 -->
+    <el-dialog v-model="stationDialog" :title="stationForm.id ? '编辑站点' : '新增站点'" width="560px">
+      <el-form :model="stationForm" label-width="100px">
+        <el-form-item label="站点名称"><el-input v-model="stationForm.name" maxlength="30" /></el-form-item>
+        <el-form-item label="详细地址"><el-input v-model="stationForm.address" maxlength="60" /></el-form-item>
+        <el-form-item label="经度 lng"><el-input-number v-model="stationForm.lng" :precision="4" :step="0.01" controls-position="right" style="width: 200px" /></el-form-item>
+        <el-form-item label="纬度 lat"><el-input-number v-model="stationForm.lat" :precision="4" :step="0.01" controls-position="right" style="width: 200px" /></el-form-item>
+        <el-form-item label="开放时间">
+          <el-input v-model="stationForm.openTime" placeholder="如 08:00-22:00" />
+        </el-form-item>
 
-            <!-- 分页 -->
-            <el-pagination
-              style="margin-top: 20px; justify-content: flex-end; display: flex;"
-              :total="stationList.length"
-              :page-size="10"
-              layout="total, prev, pager, next"
-            />
-          </el-card>
-        </el-main>
-      </el-container>
-    </el-container>
+        <!-- 新增站点时才显示批量桩位配置 -->
+        <template v-if="!stationForm.id">
+          <el-divider content-position="left">批量配置桩位</el-divider>
+          <el-form-item label="快充桩数量">
+            <el-input-number v-model="stationForm.fastCount" :min="0" :max="50" />
+            <span style="margin-left:10px;color:#909399;font-size:12px">台</span>
+          </el-form-item>
+          <el-form-item label="快充功率/单价">
+            <el-input-number v-model="stationForm.fastPower" :min="10" :max="240" :step="10" :precision="1" style="width:130px" />
+            <span style="margin:0 6px;color:#909399">kW</span>
+            <el-input-number v-model="stationForm.fastPrice" :min="0.1" :max="5" :step="0.1" :precision="2" style="width:110px" />
+            <span style="margin-left:6px;color:#909399">元/度</span>
+          </el-form-item>
+          <el-form-item label="慢充桩数量">
+            <el-input-number v-model="stationForm.slowCount" :min="0" :max="50" />
+            <span style="margin-left:10px;color:#909399;font-size:12px">台</span>
+          </el-form-item>
+          <el-form-item label="慢充功率/单价">
+            <el-input-number v-model="stationForm.slowPower" :min="3" :max="20" :step="1" :precision="1" style="width:130px" />
+            <span style="margin:0 6px;color:#909399">kW</span>
+            <el-input-number v-model="stationForm.slowPrice" :min="0.1" :max="5" :step="0.1" :precision="2" style="width:110px" />
+            <span style="margin-left:6px;color:#909399">元/度</span>
+          </el-form-item>
+        </template>
+      </el-form>
+      <template #footer>
+        <el-button @click="stationDialog = false">取消</el-button>
+        <el-button type="primary" :loading="saving" @click="saveStation">保存</el-button>
+      </template>
+    </el-dialog>
+
+    <!-- 桩位管理 -->
+    <el-dialog v-model="pileDialog" :title="`${current.name} · 桩位管理`" width="720px">
+      <div class="pile-tools">
+        <el-input v-model="pileForm.deviceNo" placeholder="桩位编号，如 A09" style="width: 150px" />
+        <el-select v-model="pileForm.pileType" style="width: 110px">
+          <el-option label="快充" value="快充" />
+          <el-option label="慢充" value="慢充" />
+        </el-select>
+        <el-input-number v-model="pileForm.power" :min="1" :max="480" :step="7" style="width: 130px" />
+        <el-input-number v-model="pileForm.price" :min="0.1" :max="5" :step="0.1" :precision="2" style="width: 130px" />
+        <el-button type="primary" @click="addPile">新增桩位</el-button>
+      </div>
+
+      <el-table :data="piles" style="width: 100%; margin-top: 14px" max-height="380">
+        <el-table-column prop="deviceNo" label="编号" width="100" />
+        <el-table-column prop="pileType" label="类型" width="90" />
+        <el-table-column prop="power" label="功率(kW)" width="110" />
+        <el-table-column label="单价" width="100">
+          <template #default="{ row }">￥{{ row.price }}</template>
+        </el-table-column>
+        <el-table-column prop="statusText" label="状态" width="100">
+          <template #default="{ row }">
+            <el-tag size="small" :type="row.status === 0 ? 'success' : row.status === 1 ? 'warning' : 'danger'">
+              {{ row.statusText }}
+            </el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column label="切换状态" min-width="240">
+          <template #default="{ row }">
+            <el-button size="small" @click="setPileStatus(row, 0)">空闲</el-button>
+            <el-button size="small" type="warning" plain @click="setPileStatus(row, 2)">故障</el-button>
+            <el-button size="small" type="info" plain @click="setPileStatus(row, 3)">离线</el-button>
+          </template>
+        </el-table-column>
+      </el-table>
+    </el-dialog>
   </div>
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { mockData } from '../../utils/request'
+import { adminApi } from '../../api'
 
-const stationList = ref(mockData.stations)
+const loading = ref(false)
+const saving = ref(false)
+const keyword = ref('')
+const stations = ref([])
+const piles = ref([])
+const current = ref({})
+const stationDialog = ref(false)
+const pileDialog = ref(false)
+const stationForm = ref({
+  id: null, name: '', address: '', openTime: '24 小时',
+  lng: null, lat: null,
+  fastCount: 4, slowCount: 2,
+  fastPower: 60, slowPower: 7,
+  fastPrice: 1.2, slowPrice: 1.0,
+})
+const pileForm = ref({ deviceNo: '', pileType: '快充', power: 60, price: 1.2 })
 
-// 新增站点
-const handleAdd = () => {
-  ElMessage.info('新增站点弹窗功能，可扩展表单提交')
+const totalPiles = computed(() => stations.value.reduce((n, s) => n + s.totalPiles, 0))
+
+const load = async () => {
+  loading.value = true
+  try {
+    const res = await adminApi.stations(keyword.value)
+    if (res.code === 200) stations.value = res.data
+    else ElMessage.error(res.msg)
+  } finally {
+    loading.value = false
+  }
 }
 
-// 编辑站点
-const handleEdit = (row) => {
-  ElMessage.info(`编辑站点：${row.name}`)
+const openStation = (row) => {
+  if (row) {
+    stationForm.value = {
+      id: row.id, name: row.name, address: row.address,
+      openTime: row.openTime || '24 小时',
+      lng: row.lng, lat: row.lat,
+      fastCount: 0, slowCount: 0,
+      fastPower: 60, slowPower: 7,
+      fastPrice: 1.2, slowPrice: 1.0,
+    }
+  } else {
+    stationForm.value = {
+      id: null, name: '', address: '', openTime: '24 小时',
+      lng: null, lat: null,
+      fastCount: 4, slowCount: 2,
+      fastPower: 60, slowPower: 7,
+      fastPrice: 1.2, slowPrice: 1.0,
+    }
+  }
+  stationDialog.value = true
 }
 
-// 桩位管理
-const handlePile = (row) => {
-  ElMessage.info(`进入站点${row.name}的桩位管理`)
+const saveStation = async () => {
+  if (!stationForm.value.name || !stationForm.value.address) {
+    return ElMessage.error('请填写站点名称和地址')
+  }
+  saving.value = true
+  try {
+    const payload = {
+      name: stationForm.value.name,
+      address: stationForm.value.address,
+      openTime: stationForm.value.openTime,
+      lng: stationForm.value.lng,
+      lat: stationForm.value.lat,
+    }
+    if (!stationForm.value.id) {
+      // 新增时才传批量桩位配置
+      payload.fastCount = stationForm.value.fastCount
+      payload.slowCount = stationForm.value.slowCount
+      payload.fastPower = stationForm.value.fastPower
+      payload.slowPower = stationForm.value.slowPower
+      payload.fastPrice = stationForm.value.fastPrice
+      payload.slowPrice = stationForm.value.slowPrice
+    }
+    const res = stationForm.value.id
+      ? await adminApi.editStation(stationForm.value.id, payload)
+      : await adminApi.addStation(payload)
+    if (res.code === 200) {
+      ElMessage.success('站点保存成功')
+      stationDialog.value = false
+      load()
+    } else {
+      ElMessage.error(res.msg)
+    }
+  } finally {
+    saving.value = false
+  }
 }
 
-// 切换上下线状态
-const toggleStatus = (row) => {
-  const action = row.status === 1 ? '下线' : '上线'
-  ElMessageBox.confirm(`确认${action}站点「${row.name}」？`, '操作确认', {
-    type: 'warning',
-    confirmButtonText: '确认',
-    cancelButtonText: '取消'
-  }).then(() => {
-    row.status = row.status === 1 ? 0 : 1
-    ElMessage.success(`站点已${action}`)
-  })
+const toggleStation = async (row) => {
+  const target = row.status === 1 ? 0 : 1
+  const res = await adminApi.setStationStatus(row.id, target)
+  if (res.code === 200) {
+    ElMessage.success(target === 1 ? '站点已上线' : '站点已下线')
+    load()
+  } else {
+    ElMessage.error(res.msg)
+  }
 }
+
+const removeStation = (row) => {
+  ElMessageBox.confirm(
+    `确认删除站点「${row.name}」？该站点下 ${row.totalPiles} 个桩位也会一并删除，此操作不可恢复！`,
+    '危险操作',
+    { confirmButtonText: '确认删除', cancelButtonText: '取消', type: 'error' }
+  ).then(async () => {
+    const res = await adminApi.deleteStation(row.id)
+    if (res.code === 200) {
+      ElMessage.success('站点已删除')
+      load()
+    } else {
+      ElMessage.error(res.msg)
+    }
+  }).catch(() => {})
+}
+
+const openPiles = async (row) => {
+  current.value = row
+  pileForm.value.deviceNo = ''
+  const res = await adminApi.piles(row.id)
+  if (res.code === 200) piles.value = res.data
+  pileDialog.value = true
+}
+
+const addPile = async () => {
+  if (!pileForm.value.deviceNo) return ElMessage.error('请填写桩位编号')
+  const res = await adminApi.addPile({ ...pileForm.value, stationId: current.value.id })
+  if (res.code === 200) {
+    ElMessage.success('桩位已新增')
+    pileForm.value.deviceNo = ''
+    openPiles(current.value)
+    load()
+  } else {
+    ElMessage.error(res.msg)
+  }
+}
+
+const setPileStatus = async (row, status) => {
+  const res = await adminApi.setPileStatus(row.id, status)
+  if (res.code === 200) {
+    ElMessage.success('桩位状态已更新')
+    openPiles(current.value)
+    load()
+  } else {
+    ElMessage.error(res.msg)
+  }
+}
+
+onMounted(load)
 </script>
 
 <style scoped>
-.aside {
-  background: #304156;
-  height: 100vh;
-  position: fixed;
-  left: 0;
-  top: 0;
-  z-index: 100;
-}
-.logo {
-  height: 60px;
-  line-height: 60px;
-  text-align: center;
-  color: #fff;
-  font-size: 18px;
-  font-weight: bold;
-  background: #2b2f3a;
-}
-.header {
-  background: #fff;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  border-bottom: 1px solid #ebeef5;
-  margin-left: 200px;
-  height: 60px;
-  padding: 0 20px;
-}
-.main {
-  background: #f0f2f5;
-  margin-left: 200px;
-  min-height: calc(100vh - 60px);
-}
+.station-admin { padding: 4px; }
+.page-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 18px; }
+.page-header h2 { margin: 0 0 8px; font-size: 22px; color: #303133; }
+.page-header p { margin: 0; font-size: 13px; color: #909399; }
+.tools { display: flex; gap: 10px; }
+.panel { border-radius: 12px; }
+.green { color: #67c23a; font-weight: 600; }
+.pile-tools { display: flex; gap: 8px; align-items: center; }
 </style>
