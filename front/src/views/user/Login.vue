@@ -155,26 +155,31 @@ const loginBySms = async () => {
 }
 .login-card {
   width: 520px;
-  padding: 30px 40px;
-  border-radius: 12px;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.15);
+  padding: 34px 42px;
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-hover);
+  border: 1px solid var(--border);
 }
 .title {
   text-align: center;
-  margin-bottom: 20px;
-  color: #409eff;
-  font-size: 24px;
-  font-weight: 600;
+  margin-bottom: 22px;
+  background: var(--brand-gradient);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  font-size: 25px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
 }
 .login-tabs { margin-bottom: 10px; }
 .footer-link {
   text-align: center;
   font-size: 14px;
-  color: #606266;
+  color: var(--text-sub);
   margin-top: 10px;
 }
-.footer-link a { color: #409eff; text-decoration: none; margin-left: 5px; }
+.footer-link a { color: var(--brand-1); text-decoration: none; margin-left: 5px; font-weight: 500; }
 .admin-entry { text-align: center; margin-top: 12px; }
-.admin-entry a { color: #909399; text-decoration: none; font-size: 14px; }
-.admin-entry a:hover { color: #409eff; }
+.admin-entry a { color: var(--text-muted); text-decoration: none; font-size: 14px; }
+.admin-entry a:hover { color: var(--brand-1); }
 </style>

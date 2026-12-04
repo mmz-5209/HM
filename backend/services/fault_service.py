@@ -5,6 +5,7 @@ from models.station import Station
 from models.user import User
 from utils.response import ok, fail
 from services.serial import serialize_fault
+from services import notice_service
 
 
 def submit(user: User, payload, db: Session):
@@ -29,6 +30,11 @@ def submit(user: User, payload, db: Session):
     db.add(ticket)
     db.commit()
     db.refresh(ticket)
+    notice_service.create(
+        db, "fault", "新故障工单",
+        f"用户 {user.phone} 上报故障：{(ticket.desc or ticket.type)[:30]}",
+        ref_id=ticket.id,
+    )
     # 返回完整工单信息，前端要展示 ticketNo
     data = _decorate(ticket, db)
     return ok(data, "报修提交成功，我们会尽快处理")

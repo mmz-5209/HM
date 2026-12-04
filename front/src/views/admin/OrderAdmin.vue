@@ -19,7 +19,12 @@
     <el-card class="panel" shadow="never">
       <el-table :data="list" v-loading="loading" style="width: 100%">
         <el-table-column prop="orderNo" label="订单号" width="175" />
-        <el-table-column prop="userPhone" label="用户" width="130" />
+        <el-table-column label="用户" width="140">
+          <template #default="{ row }">
+            <div class="uname">{{ row.userName || '-' }}</div>
+            <div v-if="row.userPhone" class="uphone">{{ row.userPhone }}</div>
+          </template>
+        </el-table-column>
         <el-table-column prop="stationName" label="充电站" min-width="170" />
         <el-table-column prop="pileNo" label="桩位" width="90" />
         <el-table-column prop="expectArriveTime" label="预约到达" width="170" />
@@ -34,9 +39,10 @@
         <el-table-column label="操作" width="240">
           <template #default="{ row }">
             <el-button size="small" @click="openDetail(row)">详情</el-button>
-            <el-button v-if="row.status === 0" size="small" type="primary" @click="verify(row)">核销</el-button>
+            <el-button v-if="row.status === 0" size="small" type="primary"
+              :loading="actionId === row.id" @click="verify(row)">核销</el-button>
             <el-button v-if="row.status === 0 || row.status === 1" size="small" type="danger" plain
-              @click="cancel(row)">取消</el-button>
+              :loading="actionId === row.id" @click="cancel(row)">取消</el-button>
           </template>
         </el-table-column>
         <template #empty><el-empty description="暂无订单" /></template>
@@ -51,7 +57,7 @@
       <el-descriptions :column="2" border>
         <el-descriptions-item label="订单号">{{ current.orderNo }}</el-descriptions-item>
         <el-descriptions-item label="状态">{{ current.statusText }}</el-descriptions-item>
-        <el-descriptions-item label="用户">{{ current.userPhone }}</el-descriptions-item>
+        <el-descriptions-item label="用户">{{ current.userName ? current.userName + '（' + current.userPhone + '）' : current.userPhone }}</el-descriptions-item>
         <el-descriptions-item label="桩位">{{ current.pileNo }}</el-descriptions-item>
         <el-descriptions-item label="充电站">{{ current.stationName }}</el-descriptions-item>
         <el-descriptions-item label="充电密码">{{ current.password }}</el-descriptions-item>
@@ -80,6 +86,7 @@ const orderNo = ref('')
 const status = ref('all')
 const detailDialog = ref(false)
 const current = ref({})
+const actionId = ref(null)
 
 const load = async () => {
   loading.value = true
@@ -111,12 +118,18 @@ const verify = async (row) => {
     await ElMessageBox.confirm(`确认核销订单 ${row.orderNo} 并开始充电？`, '人工核销',
       { type: 'warning', confirmButtonText: '确认核销' })
   } catch { return }
-  const res = await adminApi.verifyOrder({ orderId: row.id })
-  if (res.code === 200) {
-    ElMessage.success('核销成功，订单进入充电中')
-    load()
-  } else {
-    ElMessage.error(res.msg)
+  if (actionId.value) return
+  actionId.value = row.id
+  try {
+    const res = await adminApi.verifyOrder({ orderId: row.id })
+    if (res.code === 200) {
+      ElMessage.success('核销成功，订单进入充电中')
+      load()
+    } else {
+      ElMessage.error(res.msg)
+    }
+  } finally {
+    actionId.value = null
   }
 }
 
@@ -125,12 +138,18 @@ const cancel = async (row) => {
     await ElMessageBox.confirm('取消后预付款将退回用户余额，确认取消该订单？', '取消订单',
       { type: 'warning', confirmButtonText: '确认取消' })
   } catch { return }
-  const res = await adminApi.cancelOrder(row.id)
-  if (res.code === 200) {
-    ElMessage.success(`已取消，退款 ￥${res.data.refundAmount}`)
-    load()
-  } else {
-    ElMessage.error(res.msg)
+  if (actionId.value) return
+  actionId.value = row.id
+  try {
+    const res = await adminApi.cancelOrder(row.id)
+    if (res.code === 200) {
+      ElMessage.success(`已取消，退款 ￥${res.data.refundAmount}`)
+      load()
+    } else {
+      ElMessage.error(res.msg)
+    }
+  } finally {
+    actionId.value = null
   }
 }
 
@@ -140,9 +159,11 @@ onMounted(load)
 <style scoped>
 .order-admin { padding: 4px; }
 .page-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 18px; }
-.page-header h2 { margin: 0 0 8px; font-size: 22px; color: #303133; }
-.page-header p { margin: 0; font-size: 13px; color: #909399; }
+.page-header h2 { margin: 0 0 8px; font-size: 22px; color: var(--text); }
+.page-header p { margin: 0; font-size: 13px; color: var(--text-muted); }
 .tools { display: flex; gap: 10px; }
-.panel { border-radius: 12px; }
+.panel { border-radius: var(--radius-lg); }
 .money { color: #f56c6c; font-weight: 600; }
+.uname { color: var(--text); }
+.uphone { font-size: 12px; color: var(--text-muted); }
 </style>

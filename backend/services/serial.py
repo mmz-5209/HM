@@ -17,13 +17,16 @@ def order_no(order):
     return f"ORD{order.create_time:%Y%m%d}{order.id:03d}"
 
 
-def serialize_order(order, pile=None, station=None):
+def serialize_order(order, pile=None, station=None, user=None):
     status_int = ORDER_STATUS_TO_INT.get(order.status, 0)
     # 已完成按实际费用展示，其余按预支付展示
     amount = order.real_cost if status_int == 2 else order.pre_pay
     return {
         "id": order.id,
         "orderNo": order_no(order),
+        "userId": order.user_id,
+        "userPhone": user.phone if user else "",
+        "userName": (user.nickname or user.username) if user else "",
         "stationId": station.id if station else None,
         "stationName": station.name if station else "",
         "pileId": order.pile_id,
@@ -94,6 +97,7 @@ def serialize_user(user):
         "phone": user.phone,
         "username": user.username,
         "nickname": user.nickname,
+        "avatar": user.avatar,
         "balance": round(user.balance or 0, 2),
         "carbonPoints": user.carbon_points or 0,
         "status": user.status,

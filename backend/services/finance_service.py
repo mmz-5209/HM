@@ -48,7 +48,7 @@ def dashboard(db: Session):
         pile = db.query(Pile).filter(Pile.id == o.pile_id).first()
         station = db.query(Station).filter(Station.id == pile.station_id).first() if pile else None
         user = db.query(User).filter(User.id == o.user_id).first()
-        item = serialize_order(o, pile, station)
+        item = serialize_order(o, pile, station, user)
         item["userPhone"] = user.phone if user else ""
         recent.append(item)
 
@@ -93,7 +93,7 @@ def finance_overview(db: Session):
         pile = db.query(Pile).filter(Pile.id == o.pile_id).first()
         station = db.query(Station).filter(Station.id == pile.station_id).first() if pile else None
         user = db.query(User).filter(User.id == o.user_id).first()
-        item = serialize_order(o, pile, station)
+        item = serialize_order(o, pile, station, user)
         item["userPhone"] = user.phone if user else ""
         item["payStatus"] = "已支付" if o.status in ("pending", "charging", "done") else "已退款"
         order_flow.append(item)

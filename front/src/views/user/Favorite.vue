@@ -1,9 +1,12 @@
 <template>
   <div class="favorite-page">
     <div class="page-header">
-      <div>
-        <h2>我的收藏</h2>
-        <p>已收藏 {{ list.length }} 个充电站，一键快速预约</p>
+      <div class="header-left">
+        <el-button v-if="showBack" class="back-btn" :icon="ArrowLeft" circle @click="goBack" />
+        <div>
+          <h2>我的收藏</h2>
+          <p>已收藏 {{ list.length }} 个充电站，一键快速预约</p>
+        </div>
       </div>
       <el-button type="primary" @click="$router.push('/station')">去发现更多站点</el-button>
     </div>
@@ -38,9 +41,17 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
+import { useRouter, useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
+import { ArrowLeft } from '@element-plus/icons-vue'
 import { favoriteApi } from '../../api'
+
+const router = useRouter()
+const route = useRoute()
+// 仅从首页快捷功能进入时显示返回按钮；侧边栏菜单进入不显示
+const showBack = computed(() => route.query.from === 'home')
+const goBack = () => router.push('/home')
 
 const loading = ref(false)
 const list = ref([])
@@ -69,13 +80,15 @@ onMounted(load)
 <style scoped>
 .favorite-page { padding: 4px; }
 .page-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 18px; }
-.page-header h2 { margin: 0 0 8px; font-size: 22px; color: #303133; }
-.page-header p { margin: 0; font-size: 13px; color: #909399; }
-.fav-card { border-radius: 12px; margin-bottom: 18px; }
+.header-left { display: flex; align-items: center; gap: 12px; }
+.back-btn { flex-shrink: 0; margin-top: 2px; }
+.page-header h2 { margin: 0 0 8px; font-size: 22px; color: var(--text); }
+.page-header p { margin: 0; font-size: 13px; color: var(--text-muted); }
+.fav-card { border-radius: var(--radius-lg); margin-bottom: 18px; }
 .card-head { display: flex; justify-content: space-between; align-items: center; }
-.card-name { font-size: 16px; font-weight: 600; color: #303133; }
-.card-addr { font-size: 13px; color: #909399; margin: 8px 0 12px; }
-.card-row { display: flex; justify-content: space-between; font-size: 13px; color: #606266; margin-bottom: 10px; }
+.card-name { font-size: 16px; font-weight: 600; color: var(--text); }
+.card-addr { font-size: 13px; color: var(--text-muted); margin: 8px 0 12px; }
+.card-row { display: flex; justify-content: space-between; font-size: 13px; color: var(--text-sub); margin-bottom: 10px; }
 .card-ops { display: flex; gap: 8px; margin-top: 16px; }
 .card-ops .el-button { flex: 1; margin: 0; }
 </style>

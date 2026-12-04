@@ -1,9 +1,12 @@
 <template>
   <div class="record-page">
     <div class="page-header">
-      <div>
-        <h2>充电记录</h2>
-        <p>累计 {{ records.length }} 次充电，共花费 ￥{{ totalCost }}，累计碳积分 {{ totalPoints }}</p>
+      <div class="header-left">
+        <el-button v-if="showBack" class="back-btn" :icon="ArrowLeft" circle @click="goBack" />
+        <div>
+          <h2>充电记录</h2>
+          <p>累计 {{ records.length }} 次充电，共花费 ￥{{ totalCost }}，累计碳积分 {{ totalPoints }}</p>
+        </div>
       </div>
       <el-button @click="load">刷新</el-button>
     </div>
@@ -45,8 +48,16 @@
 
 <script setup>
 import { ref, computed, onMounted } from 'vue'
+import { useRouter, useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
+import { ArrowLeft } from '@element-plus/icons-vue'
 import { orderApi } from '../../api'
+
+const router = useRouter()
+const route = useRoute()
+// 仅从首页快捷功能进入时显示返回按钮；侧边栏菜单进入不显示
+const showBack = computed(() => route.query.from === 'home')
+const goBack = () => router.push('/home')
 
 const loading = ref(false)
 const records = ref([])
@@ -80,14 +91,16 @@ onMounted(load)
 <style scoped>
 .record-page { padding: 4px; }
 .page-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 18px; }
-.page-header h2 { margin: 0 0 8px; font-size: 22px; color: #303133; }
-.page-header p { margin: 0; font-size: 13px; color: #909399; }
+.header-left { display: flex; align-items: center; gap: 12px; }
+.back-btn { flex-shrink: 0; margin-top: 2px; }
+.page-header h2 { margin: 0 0 8px; font-size: 22px; color: var(--text); }
+.page-header p { margin: 0; font-size: 13px; color: var(--text-muted); }
 .summary { margin-bottom: 4px; }
-.sum-card { background: #fff; border: 1px solid #ebeef5; border-radius: 12px; padding: 18px 22px; margin-bottom: 18px; }
-.sum-label { font-size: 13px; color: #909399; }
-.sum-val { font-size: 26px; font-weight: 700; color: #303133; margin-top: 6px; }
+.sum-card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 18px 22px; margin-bottom: 18px; box-shadow: var(--shadow-soft); }
+.sum-label { font-size: 13px; color: var(--text-muted); }
+.sum-val { font-size: 26px; font-weight: 700; color: var(--text); margin-top: 6px; }
 .sum-val.red { color: #f56c6c; }
 .sum-val.green { color: #67c23a; }
-.panel { border-radius: 12px; }
+.panel { border-radius: var(--radius-lg); }
 .money { color: #f56c6c; font-weight: 600; }
 </style>

@@ -1,9 +1,12 @@
 <template>
   <div class="detail-page" v-loading="loading">
     <div class="page-header">
-      <div>
-        <h2>订单详情</h2>
-        <p>订单号 {{ order.orderNo || '-' }} · 下单时间 {{ order.createTime || '-' }}</p>
+      <div class="header-left">
+        <el-button class="back-btn" :icon="ArrowLeft" circle @click="goBack" />
+        <div>
+          <h2>订单详情</h2>
+          <p>订单号 {{ order.orderNo || '-' }} · 下单时间 {{ order.createTime || '-' }}</p>
+        </div>
       </div>
       <div class="header-ops">
         <el-button v-if="order.status === 0" @click="verifyDialog = true" type="primary">核销开始充电</el-button>
@@ -88,10 +91,12 @@
 import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import { ArrowLeft } from '@element-plus/icons-vue'
 import { orderApi } from '../../api'
 
 const route = useRoute()
 const router = useRouter()
+const goBack = () => { if (window.history.length > 1) router.back(); else router.push('/orders') }
 const loading = ref(false)
 const acting = ref(false)
 const order = ref({})
@@ -168,23 +173,25 @@ onMounted(loadDetail)
 <style scoped>
 .detail-page { padding: 4px; }
 .page-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 18px; }
-.page-header h2 { margin: 0 0 8px; font-size: 22px; color: #303133; }
-.page-header p { margin: 0; font-size: 13px; color: #909399; }
+.header-left { display: flex; align-items: center; gap: 12px; }
+.back-btn { flex-shrink: 0; margin-top: 2px; }
+.page-header h2 { margin: 0 0 8px; font-size: 22px; color: var(--text); }
+.page-header p { margin: 0; font-size: 13px; color: var(--text-muted); }
 .header-ops { display: flex; gap: 10px; }
 
-.panel { border-radius: 12px; margin-bottom: 18px; }
-.panel-title { font-size: 16px; font-weight: 600; color: #303133; }
+.panel { border-radius: var(--radius-lg); margin-bottom: 18px; }
+.panel-title { font-size: 16px; font-weight: 600; color: var(--text); }
 
 .status-panel { background: #f7fbff; }
 .status-main { display: flex; justify-content: space-between; align-items: center; }
 .status-left { display: flex; flex-direction: column; gap: 10px; }
-.status-desc { font-size: 14px; color: #606266; }
-.pwd-box { text-align: center; background: #fff; border: 1px dashed #409eff; border-radius: 10px; padding: 12px 24px; }
-.pwd-label { font-size: 12px; color: #909399; }
-.pwd-value { font-size: 28px; font-weight: 700; letter-spacing: 6px; color: #409eff; }
+.status-desc { font-size: 14px; color: var(--text-sub); }
+.pwd-box { text-align: center; background: #fff; border: 1px dashed #0ea77b; border-radius: 10px; padding: 12px 24px; }
+.pwd-label { font-size: 12px; color: var(--text-muted); }
+.pwd-value { font-size: 28px; font-weight: 700; letter-spacing: 6px; color: #0ea77b; }
 
-.fee-row { display: flex; justify-content: space-between; padding: 10px 0; font-size: 14px; color: #606266; }
-.fee-row b { color: #303133; }
+.fee-row { display: flex; justify-content: space-between; padding: 10px 0; font-size: 14px; color: var(--text-sub); }
+.fee-row b { color: var(--text); }
 .fee-row .red { color: #f56c6c; }
 .fee-row .green { color: #67c23a; }
 .fee-total { display: flex; justify-content: space-between; align-items: center; font-size: 16px; }

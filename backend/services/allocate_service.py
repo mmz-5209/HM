@@ -16,8 +16,8 @@ def allocate_pile(station_id: int, port_type: str, start: datetime, end: datetim
             .order_by(Pile.status.asc(), Pile.price.asc()).all()
 
     for p in piles:
-        # 故障/离线桩不参与分配
-        if p.status in (2, 3):
+        # 充电中(1)/故障(2)/离线(3)桩不参与分配
+        if p.status in (1, 2, 3):
             continue
         # 时间冲突校验
         conflict = db.query(Order).filter(

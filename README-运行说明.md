@@ -24,7 +24,7 @@ cd /d D:\hyh.mmz\front
 npm run dev
 ```
 
-浏览器打开 [http://localhost:5173](http://localhost:5173) 。
+浏览器打开 [http://localhost:5174](http://localhost:5174) 。
 
 前端通过 `vite.config.js` 的 `/api` 代理转到 `http://127.0.0.1:8000`，所以后端必须开着。
 
@@ -94,9 +94,9 @@ npm run dev
 
 3. 一键启停脚本：
 
-* `启动服务.bat`：同时启动后端（8000）与前端（5173），会弹出两个最小化窗口，关掉窗口即停止。
+* `启动服务.bat`：同时启动后端（8000）与前端（5174），会弹出两个最小化窗口，关掉窗口即停止。
 
-* `停止服务.bat`：释放 8000 与 5173 端口。
+* `停止服务.bat`：释放 8000 与 5174 端口。
 
 1. 后端的 `main.py` 已做了路径兜底（启动时把 `backend` 目录加入 `sys.path`），`config.py` 也显式读取 `backend/.env`，
 

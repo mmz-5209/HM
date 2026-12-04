@@ -1,166 +1,574 @@
 <template>
-  <div class="dashboard" v-loading="loading">
-    <div class="page-header">
-      <div>
-        <h2>数据看板</h2>
-        <p>实时运营概览 · 更新时间 {{ updateTime }}</p>
-      </div>
-      <el-button @click="load">刷新数据</el-button>
+  <div class="dashboard-page">
+    <!-- 顶部操作栏 -->
+    <div class="top-bar">
+      <div class="page-title">数据看板</div>
+      <el-button type="primary" plain @click="loadAllData">手动刷新</el-button>
+      <span class="refresh-tip">每5分钟自动刷新</span>
     </div>
 
-    <el-row :gutter="18">
-      <el-col :xs="24" :sm="12" :md="6">
-        <div class="stat-card blue"><div class="label">注册用户</div><div class="value">{{ d.userCount }}</div>
-          <div class="foot">累计注册人数</div></div>
+    <!-- 统计卡片行 -->
+    <el-row :gutter="16" class="stat-row">
+      <!-- 场站统计 -->
+      <el-col :span="6">
+        <div class="metric-card" @click="router.push('/admin/station?from=dashboard')">
+          <div class="metric-icon green"><el-icon><OfficeBuilding /></el-icon></div>
+          <div class="metric-body">
+            <div class="metric-label">场站统计</div>
+            <div class="metric-value"><CountUp :value="statData.station.total" /></div>
+            <div class="metric-foot"><span class="green">运营中 {{ statData.station.running }}</span> · 停运 {{ statData.station.stop }}</div>
+          </div>
+        </div>
       </el-col>
-      <el-col :xs="24" :sm="12" :md="6">
-        <div class="stat-card green"><div class="label">在线桩位</div><div class="value">{{ d.onlinePile }}</div>
-          <div class="foot">共 {{ d.totalPile }} 个桩位</div></div>
+
+      <!-- 充电桩统计 -->
+      <el-col :span="6">
+        <div class="metric-card" @click="router.push('/admin/piles?from=dashboard')">
+          <div class="metric-icon blue"><el-icon><Lightning /></el-icon></div>
+          <div class="metric-body">
+            <div class="metric-label">充电桩统计</div>
+            <div class="metric-value"><CountUp :value="statData.pile.total" /></div>
+            <div class="metric-foot"><span class="blue">直流快充 {{ statData.pile.fast }}</span> · 交流慢充 {{ statData.pile.slow }}</div>
+          </div>
+        </div>
       </el-col>
-      <el-col :xs="24" :sm="12" :md="6">
-        <div class="stat-card orange"><div class="label">今日订单</div><div class="value">{{ d.todayOrder }}</div>
-          <div class="foot">今日新增预约</div></div>
+
+      <!-- 枪状态 -->
+      <el-col :span="6">
+        <div class="metric-card" @click="router.push('/admin/free-piles?from=dashboard')">
+          <div class="metric-icon orange"><el-icon><CircleCheck /></el-icon></div>
+          <div class="metric-body">
+            <div class="metric-label">空闲枪位</div>
+            <div class="metric-value green"><CountUp :value="statData.gunStatus.free" /></div>
+            <div class="metric-foot"><span class="blue">充电中 {{ statData.gunStatus.charging }}</span> · <span class="red">故障 {{ statData.gunStatus.fault }}</span></div>
+          </div>
+        </div>
       </el-col>
-      <el-col :xs="24" :sm="12" :md="6">
-        <div class="stat-card purple"><div class="label">今日营收</div><div class="value">￥{{ d.todayIncome }}</div>
-          <div class="foot">已完成订单收入</div></div>
+
+      <!-- 今日运营 -->
+      <el-col :span="6">
+        <div class="metric-card" @click="router.push('/admin/finance?from=dashboard')">
+          <div class="metric-icon purple"><el-icon><Wallet /></el-icon></div>
+          <div class="metric-body">
+            <div class="metric-label">今日运营</div>
+            <div class="metric-value"><CountUp :value="statData.today.order" /></div>
+            <div class="metric-foot">今日电量 {{ statData.today.kwh }} kWh</div>
+            <div class="income">今日营收 ￥<CountUp :value="statData.today.income" :decimals="2" /></div>
+          </div>
+        </div>
       </el-col>
     </el-row>
 
-    <el-row :gutter="18">
-      <el-col :xs="24" :lg="15">
-        <el-card class="panel" shadow="never">
-          <template #header><span class="panel-title">近 7 日订单与营收</span></template>
-          <div class="chart-area">
-            <div class="chart-col" v-for="t in d.trend" :key="t.date">
-              <div class="bar-wrap">
-                <div class="bar" :style="{ height: barHeight(t.orders) }">
-                  <span class="bar-num">{{ t.orders }}</span>
+    <!-- 图表行 -->
+    <el-row :gutter="16" class="chart-row">
+      <el-col :span="16">
+        <el-card class="chart-card">
+          <div class="chart-header">
+            <span class="card-title"><el-icon><TrendCharts /></el-icon> 近7天走势</span>
+            <el-radio-group v-model="trendType" size="small" @change="renderTrendChart">
+              <el-radio-button label="kwh">电量</el-radio-button>
+              <el-radio-button label="order">订单</el-radio-button>
+            </el-radio-group>
+          </div>
+          <div ref="trendChartRef" class="chart-box"></div>
+        </el-card>
+      </el-col>
+      <el-col :span="8">
+        <el-card class="chart-card">
+          <div class="card-title"><el-icon><PieChart /></el-icon> 快慢充占比</div>
+          <div ref="pieChartRef" class="chart-box pie-box"></div>
+        </el-card>
+      </el-col>
+    </el-row>
+
+    <!-- 地图+筛选区域 -->
+    <el-card class="map-section">
+      <el-row :gutter="16">
+        <!-- 地图区域 -->
+        <el-col :span="19">
+          <div id="admin-map" v-once class="map-container"></div>
+        </el-col>
+
+        <!-- 右侧筛选 -->
+        <el-col :span="5">
+          <div class="filter-panel">
+            <div class="filter-title">快捷筛选</div>
+            <div class="filter-tags">
+              <el-tag
+                v-for="tag in statusTags"
+                :key="tag.value"
+                :type="filterStatus === tag.value ? 'primary' : 'info'"
+                @click="filterStatus = tag.value; filterStations()"
+                style="cursor: pointer; margin-right: 6px"
+              >
+                {{ tag.label }}
+              </el-tag>
+            </div>
+
+            <div class="filter-title" style="margin-top: 20px">筛选条件</div>
+            <el-form label-width="80px" size="small">
+              <el-form-item label="站点名称">
+                <el-input v-model="filterForm.name" placeholder="请输入" clearable />
+              </el-form-item>
+              <el-form-item label="状态">
+                <el-select v-model="filterForm.status" placeholder="请选择" clearable style="width: 100%">
+                  <el-option label="运营中" :value="1" />
+                  <el-option label="停运" :value="0" />
+                </el-select>
+              </el-form-item>
+              <el-form-item label="充电桩类型">
+                <el-select v-model="filterForm.type" placeholder="请选择" clearable style="width: 100%">
+                  <el-option label="快充" value="快充" />
+                  <el-option label="慢充" value="慢充" />
+                </el-select>
+              </el-form-item>
+              <el-form-item>
+                <el-button type="primary" @click="filterStations">查询</el-button>
+                <el-button @click="resetFilter">重置</el-button>
+              </el-form-item>
+            </el-form>
+
+            <div class="station-list-title">
+              站点列表 ({{ filteredStations.length }})
+            </div>
+            <div class="station-list">
+              <div
+                v-for="item in filteredStations"
+                :key="item.id"
+                class="station-item"
+                @click="focusStation(item)"
+              >
+                <div class="station-name">{{ item.name }}</div>
+                <div class="station-addr">{{ item.address }}</div>
+                <div class="station-status">
+                  <el-tag size="small" :type="item.status === 1 ? 'success' : 'info'">
+                    {{ item.status === 1 ? '运营中' : '停运' }}
+                  </el-tag>
+                  <span class="pile-info">
+                    空闲{{ item.freePiles }} · 充电{{ item.totalPiles - item.freePiles }} · 故障0
+                  </span>
                 </div>
               </div>
-              <div class="bar-label">{{ t.date }}</div>
             </div>
           </div>
-          <el-divider />
-          <div class="trend-foot">
-            <span>7 日订单总量：{{ trendTotal.orders }} 单</span>
-            <span>7 日营收合计：￥{{ trendTotal.income }}</span>
-          </div>
-        </el-card>
-      </el-col>
-
-      <el-col :xs="24" :lg="9">
-        <el-card class="panel" shadow="never">
-          <template #header>
-            <div class="panel-head">
-              <span class="panel-title">待处理工单</span>
-              <el-link type="primary" :underline="false" @click="$router.push('/admin/fault')">全部</el-link>
-            </div>
-          </template>
-          <div v-for="f in d.pendingFaults" :key="f.id" class="fault-item">
-            <div>
-              <div class="fault-title">{{ f.stationName }} · {{ f.type }}</div>
-              <div class="fault-sub">{{ f.ticketNo }} · {{ f.reportTime }}</div>
-            </div>
-            <el-tag size="small" type="warning">{{ f.statusText }}</el-tag>
-          </div>
-          <el-empty v-if="d.pendingFaults && d.pendingFaults.length === 0" description="暂无待处理工单" :image-size="70" />
-        </el-card>
-      </el-col>
-    </el-row>
-
-    <el-card class="panel" shadow="never">
-      <template #header>
-        <div class="panel-head">
-          <span class="panel-title">最新订单</span>
-          <el-link type="primary" :underline="false" @click="$router.push('/admin/order')">进入订单管理</el-link>
-        </div>
-      </template>
-      <el-table :data="d.recentOrders" style="width: 100%">
-        <el-table-column prop="orderNo" label="订单号" width="180" />
-        <el-table-column prop="stationName" label="充电站" min-width="180" />
-        <el-table-column prop="pileNo" label="桩位" width="100" />
-        <el-table-column prop="createTime" label="下单时间" width="180" />
-        <el-table-column label="金额" width="110">
-          <template #default="{ row }">￥{{ row.amount }}</template>
-        </el-table-column>
-        <el-table-column prop="statusText" label="状态" width="100">
-          <template #default="{ row }">
-            <el-tag size="small" :type="['warning','success','info','danger'][row.status]">{{ row.statusText }}</el-tag>
-          </template>
-        </el-table-column>
-        <template #empty><el-empty description="暂无订单" :image-size="70" /></template>
-      </el-table>
+        </el-col>
+      </el-row>
     </el-card>
   </div>
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
-import { ElMessage } from 'element-plus'
-import { adminApi } from '../../api'
+import { ref, onMounted, onUnmounted, nextTick } from 'vue'
+import { useRouter } from 'vue-router'
+import * as echarts from 'echarts'
+import request from '../../utils/request'
 
-const loading = ref(false)
-const updateTime = ref('')
-const d = ref({ userCount: 0, onlinePile: 0, totalPile: 0, todayOrder: 0, todayIncome: 0, trend: [], recentOrders: [], pendingFaults: [] })
+const router = useRouter()
 
-const trendTotal = computed(() => ({
-  orders: d.value.trend.reduce((n, t) => n + t.orders, 0),
-  income: d.value.trend.reduce((n, t) => n + Number(t.income || 0), 0).toFixed(2)
-}))
+const trendChartRef = ref(null)
+const pieChartRef = ref(null)
+let trendChart = null
+let pieChart = null
+let map = null
+let markers = []
 
-const maxCount = computed(() => Math.max(...d.value.trend.map(t => t.orders), 1))
-const barHeight = (n) => `${Math.max((n / maxCount.value) * 160, 6)}px`
+const trendType = ref('kwh')
+const statData = ref({
+  station: { total: 0, running: 0, stop: 0 },
+  pile: { total: 0, fast: 0, slow: 0 },
+  gunStatus: { free: 0, charging: 0, fault: 0 },
+  today: { order: 0, kwh: 0, income: 0 }
+})
+const trendData = ref({ days: [], order: [], kwh: [] })
+const pieData = ref([])
 
-const load = async () => {
-  loading.value = true
+// 筛选相关
+const statusTags = [
+  { label: '全部', value: 'all' },
+  { label: '运营', value: 1 },
+  { label: '停业', value: 0 },
+  { label: '在建', value: 2 }
+]
+const filterStatus = ref('all')
+const filterForm = ref({ name: '', status: null, type: '' })
+const allStations = ref([])
+const filteredStations = ref([])
+
+// 站点经纬度映射
+const stationCoords = {
+  1: { lng: 106.62, lat: 29.71 },
+  2: { lng: 106.46, lat: 29.54 },
+  3: { lng: 106.53, lat: 29.59 },
+  4: { lng: 106.50, lat: 29.62 },
+  5: { lng: 106.58, lat: 29.50 },
+  6: { lng: 106.42, lat: 29.58 },
+  7: { lng: 106.65, lat: 29.65 }
+}
+
+// 加载所有数据
+const loadAllData = async () => {
+  await loadDashboard()
+  await loadTrend()
+  await loadPie()
+  await loadStations()
+}
+
+// 看板统计
+const loadDashboard = async () => {
   try {
-    const res = await adminApi.dashboard()
-    if (res.code === 200) {
-      d.value = res.data
-      updateTime.value = new Date().toLocaleString()
-    } else {
-      ElMessage.error(res.msg)
-    }
-  } finally {
-    loading.value = false
+    const res = await request.get('/stats/dashboard')
+    if (res.code === 200) statData.value = res.data
+  } catch (e) {
+    console.error('看板统计加载失败：', e)
   }
 }
 
-onMounted(load)
+// 7天趋势
+const loadTrend = async () => {
+  try {
+    const res = await request.get('/stats/trend-7day')
+    if (res.code === 200) {
+      trendData.value = res.data
+      nextTick(() => renderTrendChart())
+    }
+  } catch (e) {
+    console.error('趋势数据加载失败：', e)
+  }
+}
+
+// 饼图数据
+const loadPie = async () => {
+  try {
+    const res = await request.get('/stats/pile-rate')
+    if (res.code === 200) {
+      pieData.value = res.data
+      nextTick(() => renderPieChart())
+    }
+  } catch (e) {
+    console.error('占比数据加载失败：', e)
+  }
+}
+
+// 加载站点列表
+const loadStations = async () => {
+  try {
+    const res = await request.get('/station/list')
+    if (res.code === 200) {
+      allStations.value = res.data
+      filteredStations.value = res.data
+      nextTick(() => renderMapMarkers())
+    }
+  } catch (e) {
+    console.error('站点加载失败：', e)
+  }
+}
+
+// 取站点坐标：优先后端 lng/lat，兜底写死映射
+const getCoord = (station) => {
+  if (station.lng && station.lat) return { lng: station.lng, lat: station.lat }
+  return stationCoords[station.id] || null
+}
+
+// 筛选站点
+const filterStations = () => {
+  let list = [...allStations.value]
+  if (filterForm.value.name) {
+    list = list.filter(item => item.name.includes(filterForm.value.name))
+  }
+  if (filterForm.value.status !== null && filterForm.value.status !== '') {
+    list = list.filter(item => item.status === filterForm.value.status)
+  }
+  if (filterForm.value.type) {
+    list = list.filter(item => item.type === filterForm.value.type)
+  }
+  if (filterStatus.value !== 'all') {
+    list = list.filter(item => item.status === filterStatus.value)
+  }
+  filteredStations.value = list
+  renderMapMarkers()
+  // 查询后地图自动定位到第一条匹配站点
+  if (list.length > 0) focusStation(list[0])
+}
+
+// 重置筛选
+const resetFilter = () => {
+  filterForm.value = { name: '', status: null, type: '' }
+  filterStatus.value = 'all'
+  filteredStations.value = allStations.value
+  renderMapMarkers()
+}
+
+// 渲染折线图
+const renderTrendChart = () => {
+  if (!trendChartRef.value) return
+  if (!trendChart) trendChart = echarts.init(trendChartRef.value)
+
+  const data = trendType.value === 'kwh' ? trendData.value.kwh : trendData.value.order
+  const unit = trendType.value === 'kwh' ? 'kWh' : '单'
+
+  trendChart.setOption({
+    tooltip: {
+      trigger: 'axis',
+      backgroundColor: 'rgba(255, 255, 255, 0.97)',
+      borderColor: '#eceef2',
+      borderWidth: 1,
+      padding: [10, 14],
+      textStyle: { color: '#111827', fontSize: 13 },
+      axisPointer: { lineStyle: { color: '#0d9469' } },
+      extraCssText: 'box-shadow: 0 8px 22px rgba(16,24,40,0.14); border-radius: 10px;'
+    },
+    grid: { left: 40, right: 20, top: 20, bottom: 30 },
+    xAxis: {
+      type: 'category',
+      data: trendData.value.days,
+      axisLine: { lineStyle: { color: '#ddd' } }
+    },
+    yAxis: {
+      type: 'value',
+      name: unit,
+      splitLine: { lineStyle: { color: '#f0f0f0' } }
+    },
+    series: [{
+      data: data,
+      type: 'line',
+      smooth: true,
+      areaStyle: { color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+        { offset: 0, color: 'rgba(14, 167, 123, 0.28)' },
+        { offset: 1, color: 'rgba(14, 167, 123, 0.04)' }
+      ])},
+      lineStyle: { color: '#0ea77b', width: 2 },
+      itemStyle: { color: '#0ea77b' }
+    }]
+  })
+}
+
+// 渲染饼图
+const renderPieChart = () => {
+  if (!pieChartRef.value) return
+  if (!pieChart) pieChart = echarts.init(pieChartRef.value)
+
+  pieChart.setOption({
+    tooltip: {
+      trigger: 'item',
+      backgroundColor: 'rgba(255, 255, 255, 0.97)',
+      borderColor: '#eceef2',
+      borderWidth: 1,
+      padding: [10, 14],
+      textStyle: { color: '#111827', fontSize: 13 },
+      extraCssText: 'box-shadow: 0 8px 22px rgba(16,24,40,0.14); border-radius: 10px;'
+    },
+    legend: { orient: 'vertical', right: 10, top: 'center' },
+    color: ['#0ea77b', '#9ca3af', '#06b6d4', '#f59e0b'],
+    series: [{
+      type: 'pie',
+      radius: ['50%', '75%'],
+      center: ['35%', '50%'],
+      avoidLabelOverlap: false,
+      label: { show: false },
+      data: pieData.value
+    }]
+  })
+}
+
+// 初始化地图
+const initMap = () => {
+  map = new BMap.Map('admin-map')
+  const point = new BMap.Point(106.55, 29.56)
+  map.centerAndZoom(point, 12)
+  map.enableScrollWheelZoom(true)
+}
+
+// 渲染地图标记
+const renderMapMarkers = () => {
+  if (!map) return
+  markers.forEach(m => map.removeOverlay(m))
+  markers = []
+
+  filteredStations.value.forEach(station => {
+    const coord = getCoord(station)
+    if (!coord) return
+
+    const point = new BMap.Point(coord.lng, coord.lat)
+    const marker = new BMap.Marker(point)
+    map.addOverlay(marker)
+    markers.push(marker)
+
+    marker.addEventListener('click', () => {
+      const content = `
+        <div style="padding:8px;min-width:180px">
+          <div style="font-weight:600;margin-bottom:6px">${station.name}</div>
+          <div style="font-size:12px;color:#666;margin-bottom:4px">${station.address}</div>
+          <div style="font-size:12px;color:#666">空闲${station.freePiles}/${station.totalPiles}个桩</div>
+        </div>
+      `
+      const infoWindow = new BMap.InfoWindow(content, { width: 200, height: 80 })
+      map.openInfoWindow(infoWindow, point)
+    })
+  })
+}
+
+// 定位站点
+const focusStation = (station) => {
+  const coord = getCoord(station)
+  if (!coord || !map) return
+  const point = new BMap.Point(coord.lng, coord.lat)
+  map.centerAndZoom(point, 15)
+}
+
+onMounted(() => {
+  loadAllData()
+  setTimeout(() => {
+    initMap()
+    renderMapMarkers()
+  }, 300)
+
+  window.addEventListener('resize', () => {
+    trendChart?.resize()
+    pieChart?.resize()
+  })
+})
+
+onUnmounted(() => {
+  trendChart?.dispose()
+  pieChart?.dispose()
+  // 百度地图实例没有 destroy 方法，仅在存在时调用，否则只清理覆盖物，避免抛错打断路由切换
+  if (map) {
+    if (typeof map.destroy === 'function') map.destroy()
+    else if (typeof map.clearOverlays === 'function') map.clearOverlays()
+  }
+})
 </script>
 
 <style scoped>
-.dashboard { padding: 4px; }
-.page-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 18px; }
-.page-header h2 { margin: 0 0 8px; font-size: 22px; color: #303133; }
-.page-header p { margin: 0; font-size: 13px; color: #909399; }
-
-.stat-card { border-radius: 12px; padding: 20px 22px; color: #fff; margin-bottom: 18px; box-shadow: 0 6px 18px rgba(0,0,0,0.08); }
-.stat-card.blue { background: linear-gradient(135deg, #4b8cff, #6aa8ff); }
-.stat-card.green { background: linear-gradient(135deg, #23b26d, #46cf8b); }
-.stat-card.orange { background: linear-gradient(135deg, #ff8a3d, #ffab63); }
-.stat-card.purple { background: linear-gradient(135deg, #8b5cf6, #a78bfa); }
-.label { font-size: 13px; opacity: 0.9; }
-.value { font-size: 30px; font-weight: 700; margin: 6px 0 4px; }
-.foot { font-size: 12px; opacity: 0.85; }
-
-.panel { border-radius: 12px; margin-bottom: 18px; }
-.panel-head { display: flex; justify-content: space-between; align-items: center; }
-.panel-title { font-size: 16px; font-weight: 600; color: #303133; }
-
-.chart-area { display: flex; align-items: flex-end; justify-content: space-around; height: 210px; padding-top: 10px; }
-.chart-col { display: flex; flex-direction: column; align-items: center; flex: 1; }
-.bar-wrap { height: 170px; display: flex; align-items: flex-end; }
-.bar {
-  width: 34px; background: linear-gradient(180deg, #66b1ff, #409eff); border-radius: 6px 6px 0 0;
-  display: flex; align-items: flex-start; justify-content: center; transition: height 0.3s;
+.dashboard-page {
+  width: 100%;
 }
-.bar-num { color: #fff; font-size: 12px; margin-top: 4px; }
-.bar-label { font-size: 12px; color: #909399; margin-top: 8px; }
-.trend-foot { display: flex; justify-content: space-around; font-size: 14px; color: #606266; }
 
-.fault-item { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid #f2f3f5; }
-.fault-title { font-size: 14px; color: #303133; font-weight: 600; }
-.fault-sub { font-size: 12px; color: #909399; margin-top: 4px; }
+.top-bar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+.page-title {
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--text);
+  flex: 1;
+}
+.refresh-tip {
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.stat-row, .chart-row {
+  margin-bottom: 16px;
+}
+.chart-card {
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border);
+  height: 100%;
+  transition: transform 0.2s, box-shadow 0.2s;
+}
+.chart-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-hover);
+}
+.card-title {
+  font-size: 15px;
+  color: var(--text);
+  margin-bottom: 12px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.card-title .el-icon { color: var(--brand-1); }
+.metric-foot .green { color: var(--ok); }
+.metric-foot .blue { color: var(--brand-2); }
+.metric-foot .red { color: var(--danger); }
+.income {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--danger);
+  margin-top: 6px;
+}
+
+.chart-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+}
+.chart-box {
+  width: 100%;
+  height: 180px;
+}
+.pie-box { height: 180px; }
+
+.map-section {
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border);
+}
+.map-container {
+  width: 100%;
+  height: 520px;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+.filter-panel {
+  padding: 8px 4px;
+}
+.filter-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+  margin-bottom: 12px;
+}
+.filter-tags {
+  margin-bottom: 8px;
+}
+.station-list-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+  margin: 20px 0 12px;
+}
+.station-list {
+  max-height: 280px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.station-item {
+  padding: 12px;
+  background: #f7f9fc;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.station-item:hover {
+  background: #e8f7f2;
+}
+.station-name {
+  font-size: 14px;
+  font-weight: 500;
+  margin-bottom: 4px;
+}
+.station-addr {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-bottom: 8px;
+}
+.station-status {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.pile-info {
+  font-size: 12px;
+  color: var(--text-sub);
+}
 </style>

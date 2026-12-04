@@ -104,13 +104,13 @@ onMounted(load)
 <style scoped>
 .sys-setting { padding: 4px; }
 .page-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 18px; }
-.page-header h2 { margin: 0 0 8px; font-size: 22px; color: #303133; }
-.page-header p { margin: 0; font-size: 13px; color: #909399; }
-.panel { border-radius: 12px; margin-bottom: 18px; }
-.panel-title { font-size: 16px; font-weight: 600; color: #303133; }
-.switch-item { display: flex; justify-content: space-between; align-items: center; padding: 14px 0; border-bottom: 1px solid #f2f3f5; }
+.page-header h2 { margin: 0 0 8px; font-size: 22px; color: var(--text); }
+.page-header p { margin: 0; font-size: 13px; color: var(--text-muted); }
+.panel { border-radius: var(--radius-lg); margin-bottom: 18px; }
+.panel-title { font-size: 16px; font-weight: 600; color: var(--text); }
+.switch-item { display: flex; justify-content: space-between; align-items: center; padding: 14px 0; border-bottom: 1px solid var(--border); }
 .switch-item:last-child { border-bottom: none; }
-.name { font-size: 14px; color: #303133; font-weight: 600; }
-.desc { font-size: 12px; color: #909399; margin-top: 4px; }
-.note { font-size: 13px; color: #606266; line-height: 1.8; }
+.name { font-size: 14px; color: var(--text); font-weight: 600; }
+.desc { font-size: 12px; color: var(--text-muted); margin-top: 4px; }
+.note { font-size: 13px; color: var(--text-sub); line-height: 1.8; }
 </style>

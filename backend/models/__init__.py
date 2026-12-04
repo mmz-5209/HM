@@ -10,8 +10,13 @@ from models.vehicle import Vehicle
 from models.favorite import Favorite
 from models.recharge import RechargeRecord
 from models.system_config import SystemConfig
+from models.notice import Notification
+from models.chat import ChatSession, ChatMessage
+from models.user_notice import UserNotice
+from models.point_exchange import PointExchange
 
 __all__ = [
     "Admin", "User", "Station", "Pile", "Order", "FaultTicket",
     "RuleConfig", "Vehicle", "Favorite", "RechargeRecord", "SystemConfig",
+    "Notification", "ChatSession", "ChatMessage", "UserNotice", "PointExchange",
 ]

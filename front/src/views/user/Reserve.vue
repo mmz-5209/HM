@@ -1,9 +1,12 @@
 <template>
   <div class="reserve-page" v-loading="loading">
     <div class="page-header">
-      <div>
-        <h2>预约充电</h2>
-        <p>{{ station.name }} · {{ station.address }}</p>
+      <div class="header-left">
+        <el-button v-if="showBack" class="back-btn" :icon="ArrowLeft" circle @click="goBack" />
+        <div>
+          <h2>预约充电</h2>
+          <p>{{ station.name }} · {{ station.address }}</p>
+        </div>
       </div>
       <el-button @click="$router.push('/station')">换个站点</el-button>
     </div>
@@ -93,10 +96,18 @@
 import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
+import { ArrowLeft } from '@element-plus/icons-vue'
 import { stationApi, userApi, orderApi } from '../../api'
 
 const route = useRoute()
 const router = useRouter()
+// 仅从首页/站点列表（带来源标记）进入时显示返回按钮；侧边栏直接进入不显示
+const showBack = computed(() => ['home', 'orders'].includes(route.query.from))
+const goBack = () => {
+  if (route.query.from === 'orders') return router.push('/orders')
+  if (window.history.length > 1) router.back()
+  else router.push('/station')
+}
 const loading = ref(false)
 const submitting = ref(false)
 const station = ref({})
@@ -145,6 +156,11 @@ const loadData = async () => {
       form.value.portType = sRes.data.type || '快充'
     }
     if (uRes.code === 200) user.value = uRes.data
+    // 从 AI 推荐带入的预计充电时长
+    if (route.query.hours) {
+      const h = Number(route.query.hours)
+      if (h >= 1 && h <= 6) form.value.durationHours = h
+    }
     // 默认 30 分钟后到站
     const t = new Date(Date.now() + 30 * 60000)
     const pad = (n) => String(n).padStart(2, '0')
@@ -185,28 +201,30 @@ onMounted(loadData)
 <style scoped>
 .reserve-page { padding: 4px; }
 .page-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 18px; }
-.page-header h2 { margin: 0 0 8px; font-size: 22px; color: #303133; }
-.page-header p { margin: 0; font-size: 13px; color: #909399; }
-.panel { border-radius: 12px; margin-bottom: 18px; }
-.panel-title { font-size: 16px; font-weight: 600; color: #303133; }
+.header-left { display: flex; align-items: center; gap: 12px; }
+.back-btn { flex-shrink: 0; margin-top: 2px; }
+.page-header h2 { margin: 0 0 8px; font-size: 22px; color: var(--text); }
+.page-header p { margin: 0; font-size: 13px; color: var(--text-muted); }
+.panel { border-radius: var(--radius-lg); margin-bottom: 18px; }
+.panel-title { font-size: 16px; font-weight: 600; color: var(--text); }
 
 .pile-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(90px, 1fr)); gap: 10px; }
 .pile-chip {
-  border: 1px solid #dcdfe6; border-radius: 8px; padding: 10px; text-align: center;
+  border: 1px solid var(--border-strong); border-radius: 8px; padding: 10px; text-align: center;
   cursor: pointer; transition: all 0.2s; background: #fff;
 }
-.pile-chip:hover { border-color: #409eff; }
-.pile-chip.active { border-color: #409eff; background: #ecf5ff; }
+.pile-chip:hover { border-color: #0ea77b; }
+.pile-chip.active { border-color: #0ea77b; background: #e8f7f2; }
 .pile-chip.busy { background: #fdf6ec; border-color: #f5dab1; cursor: not-allowed; }
 .pile-chip.fault { background: #fef0f0; border-color: #fbc4c4; cursor: not-allowed; }
-.chip-no { font-size: 14px; font-weight: 600; color: #303133; }
-.chip-status { font-size: 12px; color: #909399; margin-top: 4px; }
+.chip-no { font-size: 14px; font-weight: 600; color: var(--text); }
+.chip-status { font-size: 12px; color: var(--text-muted); margin-top: 4px; }
 
-.fee-row { display: flex; justify-content: space-between; padding: 9px 0; font-size: 14px; color: #606266; }
-.fee-row b { color: #303133; font-weight: 600; }
+.fee-row { display: flex; justify-content: space-between; padding: 9px 0; font-size: 14px; color: var(--text-sub); }
+.fee-row b { color: var(--text); font-weight: 600; }
 .fee-row .small { font-weight: 400; max-width: 60%; text-align: right; }
 .fee-total { display: flex; justify-content: space-between; align-items: center; font-size: 16px; }
 .fee-total b { font-size: 26px; color: #f56c6c; }
-.tip { font-size: 12px; color: #909399; line-height: 1.6; margin-top: 10px; }
-.balance-line { font-size: 13px; color: #606266; margin-top: 10px; display: flex; gap: 10px; align-items: center; }
+.tip { font-size: 12px; color: var(--text-muted); line-height: 1.6; margin-top: 10px; }
+.balance-line { font-size: 13px; color: var(--text-sub); margin-top: 10px; display: flex; gap: 10px; align-items: center; }
 </style>

@@ -1,24 +1,42 @@
 <template>
   <div class="finance">
     <div class="page-header">
-      <div><h2>财务流水</h2><p>充电收入与用户充值统计</p></div>
+      <div class="header-left">
+        <el-button v-if="showBack" class="back-btn" :icon="ArrowLeft" circle @click="goBack" />
+        <div><h2>财务流水</h2><p>充电收入与用户充值统计</p></div>
+      </div>
+      <el-button type="primary" plain @click="exportCsv"><el-icon style="margin-right: 4px"><Download /></el-icon>导出流水</el-button>
       <el-button @click="load">刷新</el-button>
     </div>
 
     <el-row :gutter="18">
       <el-col :xs="24" :sm="12" :md="6">
-        <div class="stat-card blue"><div class="label">累计营收</div><div class="value">￥{{ d.totalIncome }}</div></div>
+        <div class="metric-card">
+          <div class="metric-icon blue"><el-icon><Wallet /></el-icon></div>
+          <div class="metric-body"><div class="metric-label">累计营收</div><div class="metric-value"><CountUp :value="d.totalIncome" prefix="￥" :decimals="2" /></div></div>
+        </div>
       </el-col>
       <el-col :xs="24" :sm="12" :md="6">
-        <div class="stat-card green"><div class="label">本月营收</div><div class="value">￥{{ d.monthIncome }}</div></div>
+        <div class="metric-card">
+          <div class="metric-icon green"><el-icon><TrendCharts /></el-icon></div>
+          <div class="metric-body"><div class="metric-label">本月营收</div><div class="metric-value"><CountUp :value="d.monthIncome" prefix="￥" :decimals="2" /></div></div>
+        </div>
       </el-col>
       <el-col :xs="24" :sm="12" :md="6">
-        <div class="stat-card orange"><div class="label">累计充值</div><div class="value">￥{{ d.totalRecharge }}</div></div>
+        <div class="metric-card">
+          <div class="metric-icon orange"><el-icon><Coin /></el-icon></div>
+          <div class="metric-body"><div class="metric-label">累计充值</div><div class="metric-value"><CountUp :value="d.totalRecharge" prefix="￥" :decimals="2" /></div></div>
+        </div>
       </el-col>
       <el-col :xs="24" :sm="12" :md="6">
-        <div class="stat-card purple"><div class="label">今日充值</div>
-          <div class="value">{{ d.todayRechargeCount }} 笔</div>
-          <div class="foot">￥{{ d.todayRechargeAmount }}</div></div>
+        <div class="metric-card">
+          <div class="metric-icon purple"><el-icon><Tickets /></el-icon></div>
+          <div class="metric-body">
+            <div class="metric-label">今日充值</div>
+            <div class="metric-value"><CountUp :value="d.todayRechargeCount" suffix=" 笔" /></div>
+            <div class="metric-foot">￥<CountUp :value="d.todayRechargeAmount" :decimals="2" /></div>
+          </div>
+        </div>
       </el-col>
     </el-row>
 
@@ -59,9 +77,17 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
+import { useRouter, useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
+import { ArrowLeft, Download } from '@element-plus/icons-vue'
 import { adminApi } from '../../api'
+
+const router = useRouter()
+const route = useRoute()
+// 仅从看板卡片进入时显示返回按钮；侧边栏菜单进入不显示
+const showBack = computed(() => route.query.from === 'dashboard')
+const goBack = () => router.push('/admin/dashboard')
 
 const loading = ref(false)
 const d = ref({ totalIncome: 0, monthIncome: 0, totalRecharge: 0, todayRechargeCount: 0, todayRechargeAmount: 0, orderFlow: [], rechargeFlow: [] })
@@ -77,23 +103,41 @@ const load = async () => {
   }
 }
 
+// 导出全部财物流水为 CSV（订单流水 + 充值流水合并一张表）
+const exportCsv = () => {
+  const header = ['流水类型', '单号', '用户', '站点/方式', '时间', '金额(元)', '状态']
+  const rows = []
+  d.value.orderFlow.forEach(o => rows.push(['充电订单', o.orderNo, o.userPhone, o.stationName, o.createTime, o.amount, o.statusText]))
+  d.value.rechargeFlow.forEach(r => rows.push(['用户充值', r.flowNo, r.userPhone, r.payType, r.time, r.amount, r.status]))
+
+  const escapeCell = (cell) => `"${String(cell ?? '').replace(/"/g, '""')}"`
+  const csv = [header, ...rows].map(r => r.map(escapeCell).join(',')).join('\r\n')
+  // 加 BOM 防止 Excel 打开中文乱码
+  const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8;' })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  const now = new Date()
+  const stamp = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}`
+  a.href = url
+  a.download = `财物流水_${stamp}.csv`
+  document.body.appendChild(a)
+  a.click()
+  document.body.removeChild(a)
+  URL.revokeObjectURL(url)
+  ElMessage.success('流水表已导出')
+}
+
 onMounted(load)
 </script>
 
 <style scoped>
 .finance { padding: 4px; }
 .page-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 18px; }
-.page-header h2 { margin: 0 0 8px; font-size: 22px; color: #303133; }
-.page-header p { margin: 0; font-size: 13px; color: #909399; }
-.stat-card { border-radius: 12px; padding: 20px 22px; color: #fff; margin-bottom: 18px; box-shadow: 0 6px 18px rgba(0,0,0,0.08); }
-.stat-card.blue { background: linear-gradient(135deg, #4b8cff, #6aa8ff); }
-.stat-card.green { background: linear-gradient(135deg, #23b26d, #46cf8b); }
-.stat-card.orange { background: linear-gradient(135deg, #ff8a3d, #ffab63); }
-.stat-card.purple { background: linear-gradient(135deg, #8b5cf6, #a78bfa); }
-.label { font-size: 13px; opacity: 0.9; }
-.value { font-size: 28px; font-weight: 700; margin-top: 6px; }
-.foot { font-size: 12px; opacity: 0.85; margin-top: 4px; }
-.panel { border-radius: 12px; margin-bottom: 18px; }
-.panel-title { font-size: 16px; font-weight: 600; color: #303133; }
-.money { color: #f56c6c; font-weight: 600; }
+.header-left { display: flex; align-items: center; gap: 12px; }
+.back-btn { flex-shrink: 0; margin-top: 2px; }
+.page-header h2 { margin: 0 0 8px; font-size: 22px; color: var(--text); }
+.page-header p { margin: 0; font-size: 13px; color: var(--text-muted); }
+.panel { border-radius: var(--radius-lg); margin-bottom: 18px; }
+.panel-title { font-size: 16px; font-weight: 600; color: var(--text); }
+.money { color: var(--danger); font-weight: 600; }
 </style>

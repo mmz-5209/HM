@@ -9,10 +9,26 @@ export const userApi = {
   register: (data) => request.post('/user/register', data),
   info: () => request.get('/user/info'),
   updateInfo: (data) => request.put('/user/info', data),
+  changePassword: (data) => request.put('/user/password', data),
+  changePhone: (data) => request.put('/user/phone', data),
   recharge: (amount, payType = '微信支付') => request.post('/user/recharge', { amount, payType }),
+  recharges: () => request.get('/user/recharges'),
   vehicles: () => request.get('/user/vehicles'),
   addVehicle: (data) => request.post('/user/vehicle', data),
-  deleteVehicle: (id) => request.delete(`/user/vehicle/${id}`)
+  deleteVehicle: (id) => request.delete(`/user/vehicle/${id}`),
+  uploadAvatar: (file) => {
+    const fd = new FormData()
+    // 第三个参数指定文件名，带上 .png 后缀，便于后端识别类型
+    fd.append('file', file, 'avatar.png')
+    // 不手动设置 Content-Type，由浏览器自动带 multipart boundary
+    return request.post('/user/avatar', fd)
+  },
+  notices: () => request.get('/user/notices'),
+  noticesUnread: () => request.get('/user/notices/unread'),
+  noticesRead: () => request.post('/user/notices/read'),
+  readNotice: (id) => request.post(`/user/notices/read/${id}`),
+  points: () => request.get('/user/points'),
+  exchange: (itemCode) => request.post('/user/points/exchange', { itemCode })
 }
 
 export const stationApi = {
@@ -39,6 +55,16 @@ export const favoriteApi = {
   list: () => request.get('/favorite/list'),
   add: (stationId) => request.post(`/favorite/${stationId}`),
   remove: (stationId) => request.delete(`/favorite/${stationId}`)
+}
+
+// ==================== 客服（用户端）====================
+export const supportApi = {
+  session: () => request.get('/support/session'),
+  send: (content) => request.post('/support/message', { content }),
+  switchHuman: () => request.post('/support/switch-human'),
+  unread: () => request.get('/support/unread'),
+  close: () => request.post('/support/close'),
+  rate: (score, comment) => request.post('/support/rate', { score, comment })
 }
 
 export const statsApi = {
@@ -78,5 +104,17 @@ export const adminApi = {
   saveRule: (data) => request.put('/admin/rule', data),
 
   getSetting: () => request.get('/admin/setting'),
-  saveSetting: (data) => request.put('/admin/setting', data)
+  saveSetting: (data) => request.put('/admin/setting', data),
+
+  // 站内通知
+  notices: () => request.get('/admin/notices'),
+  noticesUnread: () => request.get('/admin/notices/unread'),
+  noticesRead: () => request.post('/admin/notices/read'),
+  readNotice: (id) => request.post(`/admin/notices/read/${id}`),
+
+  // 客服会话（管理端）
+  supportSessions: () => request.get('/support/admin/sessions'),
+  supportMessages: (sessionId) => request.get(`/support/admin/session/${sessionId}/messages`),
+  supportReply: (sessionId, content) => request.post('/support/admin/reply', { sessionId, content }),
+  supportClose: (sessionId) => request.post(`/support/admin/close/${sessionId}`)
 }

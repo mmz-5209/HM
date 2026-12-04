@@ -112,7 +112,13 @@ def list_piles(station_id: int | None, db: Session):
     if station_id:
         q = q.filter(Pile.station_id == station_id)
     rows = q.order_by(Pile.id.asc()).all()
-    return ok([serialize_pile(p) for p in rows])
+    items = []
+    for p in rows:
+        item = serialize_pile(p)
+        station = db.query(Station).filter(Station.id == p.station_id).first()
+        item["stationName"] = station.name if station else ""
+        items.append(item)
+    return ok(items)
 
 
 def create_pile(payload, db: Session):

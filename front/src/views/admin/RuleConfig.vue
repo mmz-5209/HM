@@ -36,7 +36,7 @@
         <el-card class="panel" shadow="never">
           <template #header><span class="panel-title">计费与退款规则</span></template>
           <el-form label-width="180px" label-position="left">
-            <el-form-item label="超时占位费（元/小时）">
+            <el-form-item label="超时占位费（元/分钟）">
               <el-input-number v-model="form.overtimeFee" :min="0" :max="20" :step="0.1" :precision="2" style="width: 100%" />
             </el-form-item>
             <el-form-item label="取消预约违约金（%）">
@@ -55,7 +55,7 @@
           <template #header><span class="panel-title">规则预览</span></template>
           <div class="preview">
             <div>到达前 <b>{{ form.arriveBuffer }}</b> 分钟可核销 · 超时 <b>{{ form.arriveTimeout }}</b> 分钟自动取消</div>
-            <div>最低计费 <b>{{ form.minChargeDuration }}</b> 分钟 · 占位费 <b>￥{{ form.overtimeFee }}</b>/小时</div>
+            <div>最低计费 <b>{{ form.minChargeDuration }}</b> 分钟 · 占位费 <b>￥{{ form.overtimeFee }}</b>/分钟</div>
             <div>取消扣款 <b>{{ form.cancelPenalty }}%</b> · 未消费退款 <b>{{ form.refundEnable ? '开启' : '关闭' }}</b></div>
           </div>
         </el-card>
@@ -110,12 +110,12 @@ onMounted(load)
 <style scoped>
 .rule-config { padding: 4px; }
 .page-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 18px; }
-.page-header h2 { margin: 0 0 8px; font-size: 22px; color: #303133; }
-.page-header p { margin: 0; font-size: 13px; color: #909399; }
+.page-header h2 { margin: 0 0 8px; font-size: 22px; color: var(--text); }
+.page-header p { margin: 0; font-size: 13px; color: var(--text-muted); }
 .tools { display: flex; gap: 10px; }
-.panel { border-radius: 12px; margin-bottom: 18px; }
-.panel-title { font-size: 16px; font-weight: 600; color: #303133; }
-.hint { font-size: 12px; color: #909399; line-height: 1.7; background: #fafafa; border-radius: 8px; padding: 10px 12px; }
-.preview div { font-size: 14px; color: #606266; padding: 6px 0; }
-.preview b { color: #409eff; }
+.panel { border-radius: var(--radius-lg); margin-bottom: 18px; }
+.panel-title { font-size: 16px; font-weight: 600; color: var(--text); }
+.hint { font-size: 12px; color: var(--text-muted); line-height: 1.7; background: #f7f9fc; border-radius: 8px; padding: 10px 12px; }
+.preview div { font-size: 14px; color: var(--text-sub); padding: 6px 0; }
+.preview b { color: #0ea77b; }
 </style>

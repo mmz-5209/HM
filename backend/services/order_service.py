@@ -13,6 +13,8 @@ from models.user import User
 from models.rule_config import RuleConfig
 from utils.password_util import generate_6pwd
 from utils.response import ok, fail
+from services import notice_service
+from services import user_notice_service
 from services.serial import serialize_order, ORDER_STATUS_TO_INT
 from services.allocate_service import allocate_pile
 
@@ -23,9 +25,18 @@ def _pile_and_station(order: Order, db: Session):
     return pile, station
 
 
+def _order_user(order: Order, db: Session):
+    return db.query(User).filter(User.id == order.user_id).first()
+
+
+# 占位费最长计费时长（分钟）：超时挂桩最多按此时长收占位费，避免长期未离场滚出天价账单
+OCCUPY_MAX_MINUTES = 120
+
+
 def to_dict(order: Order, db: Session):
     pile, station = _pile_and_station(order, db)
-    return serialize_order(order, pile, station)
+    user = _order_user(order, db)
+    return serialize_order(order, pile, station, user)
 
 
 def _make_pwd(db: Session) -> str:
@@ -93,6 +104,11 @@ def create_order(user: User, req, db: Session):
     db.add(order)
     db.commit()
     db.refresh(order)
+    notice_service.create(
+        db, "order", "新预约订单",
+        f"用户 {user.phone} 预约了 {station.name}，预支付 ￥{pre_pay}",
+        ref_id=order.id,
+    )
     return ok(to_dict(order, db), "预约成功，预约密码已发送")
 
 
@@ -140,6 +156,8 @@ def verify(pwd: str | None, order_id: int | None, db: Session):
     if pile:
         pile.status = 1
     db.commit()
+    user_notice_service.create(db, order.user_id, "charge", "核销成功",
+                               "订单已核销，开始充电", ref_id=order.id, ref_type="order")
     return ok(to_dict(order, db), "核销成功，开始充电")
 
 
@@ -177,6 +195,9 @@ def stop(order_id: int, user: User, db: Session):
     if pile:
         pile.status = 0
     db.commit()
+    user_notice_service.create(db, order.user_id, "settle", "充电结束",
+                               f"本次充电 ￥{real_cost}，退回余额 ￥{refund}",
+                               ref_id=order.id, ref_type="order")
     return ok(to_dict(order, db), f"充电结束，已退费 ￥{refund}")
 
 
@@ -200,6 +221,9 @@ def cancel(order_id: int, user: User, db: Session):
     if pile:
         pile.status = 0
     db.commit()
+    user_notice_service.create(db, order.user_id, "refund", "预约已取消",
+                               f"订单已取消，￥{refund} 已退回余额",
+                               ref_id=order.id, ref_type="order")
     return ok(to_dict(order, db), "已取消预约，费用原路退回")
 
 
@@ -295,12 +319,15 @@ def scan_timeout_order(db: Session):
             pile = db.query(Pile).filter(Pile.id == o.pile_id).first()
             user = db.query(User).filter(User.id == o.user_id).first()
             real_hours = (deadline - o.actual_arrive).total_seconds() / 3600
-            occupy_min = (now - deadline).total_seconds() / 60
+            occupy_min = min((now - deadline).total_seconds() / 60, OCCUPY_MAX_MINUTES)
             real_cost = round((pile.power or 60) * real_hours * (pile.price or 1.2)
                               + occupy_min * (cfg.occupy_price or 0), 2)
             refund = round((o.pre_pay or 0) - real_cost, 2)
             if refund > 0 and user:
                 user.balance = round((user.balance or 0) + refund, 2)
+            # 完成一单同样给 10 碳积分
+            if user:
+                user.carbon_points = (user.carbon_points or 0) + 10
             o.real_cost = real_cost
             o.refund = max(refund, 0)
             o.refund_status = "ok"

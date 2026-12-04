@@ -20,9 +20,11 @@ const routes = [
       { path: 'orders', component: () => import('../views/user/OrderList.vue') },
       { path: 'order/:orderId', component: () => import('../views/user/OrderDetail.vue') },
       { path: 'record', component: () => import('../views/user/Record.vue') },
+      { path: 'recharge', component: () => import('../views/user/Recharge.vue') },
       { path: 'fault', component: () => import('../views/user/Fault.vue') },
       { path: 'favorite', component: () => import('../views/user/Favorite.vue') },
       { path: 'profile', component: () => import('../views/user/Profile.vue') },
+      { path: 'points', component: () => import('../views/user/Points.vue') },
       // ========== 👇 新增：充电桩地图路由 ==========
       { path: 'map', component: () => import('../views/user/Map.vue') },
     ]
@@ -37,8 +39,11 @@ const routes = [
       { path: 'dashboard', component: () => import('../views/admin/Dashboard.vue') },
       { path: 'user', component: () => import('../views/admin/UserManage.vue') },
       { path: 'station', component: () => import('../views/admin/Station.vue') },
+      { path: 'piles', component: () => import('../views/admin/PileManage.vue') },
+      { path: 'free-piles', component: () => import('../views/admin/FreePiles.vue') },
       { path: 'order', component: () => import('../views/admin/OrderAdmin.vue') },
       { path: 'fault', component: () => import('../views/admin/FaultManage.vue') },
+      { path: 'support', component: () => import('../views/admin/Support.vue') },
       { path: 'finance', component: () => import('../views/admin/Finance.vue') },
       { path: 'rule', component: () => import('../views/admin/RuleConfig.vue') },
       { path: 'setting', component: () => import('../views/admin/SystemSetting.vue') },
@@ -68,3 +73,10 @@ router.beforeEach((to, from, next) => {
 })
 
 export default router
+
+// 切换路由后回到顶部（内容区与窗口都处理）
+router.afterEach(() => {
+  window.scrollTo(0, 0)
+  const content = document.querySelector('.content')
+  if (content) content.scrollTo(0, 0)
+})

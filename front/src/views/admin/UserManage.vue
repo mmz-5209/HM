@@ -17,6 +17,11 @@
     <el-card class="panel" shadow="never">
       <el-table :data="list" v-loading="loading" style="width: 100%">
         <el-table-column prop="id" label="ID" width="70" />
+        <el-table-column label="头像" width="80">
+          <template #default="{ row }">
+            <el-avatar :size="36" :src="row.avatar">{{ (row.nickname || row.username || 'U').slice(0, 1) }}</el-avatar>
+          </template>
+        </el-table-column>
         <el-table-column prop="phone" label="手机号" width="140" />
         <el-table-column prop="username" label="用户名" width="120">
           <template #default="{ row }">{{ row.username || '-' }}</template>
@@ -135,9 +140,9 @@ onMounted(load)
 <style scoped>
 .user-manage { padding: 4px; }
 .page-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 18px; }
-.page-header h2 { margin: 0 0 8px; font-size: 22px; color: #303133; }
-.page-header p { margin: 0; font-size: 13px; color: #909399; }
+.page-header h2 { margin: 0 0 8px; font-size: 22px; color: var(--text); }
+.page-header p { margin: 0; font-size: 13px; color: var(--text-muted); }
 .tools { display: flex; gap: 10px; }
-.panel { border-radius: 12px; }
+.panel { border-radius: var(--radius-lg); }
 .money { color: #f56c6c; font-weight: 600; }
 </style>

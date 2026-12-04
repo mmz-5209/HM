@@ -1,7 +1,10 @@
 <template>
   <div class="station-admin">
     <div class="page-header">
-      <div><h2>站点与设备管理</h2><p>共 {{ stations.length }} 个站点，{{ totalPiles }} 个桩位</p></div>
+      <div class="header-left">
+        <el-button v-if="showBack" class="back-btn" :icon="ArrowLeft" circle @click="goBack" />
+        <div><h2>站点与设备管理</h2><p>共 {{ stations.length }} 个站点，{{ totalPiles }} 个桩位</p></div>
+      </div>
       <div class="tools">
         <el-input v-model="keyword" placeholder="搜索站点" clearable style="width: 200px"
           @keyup.enter="load" @clear="load" />
@@ -64,23 +67,23 @@
           <el-divider content-position="left">批量配置桩位</el-divider>
           <el-form-item label="快充桩数量">
             <el-input-number v-model="stationForm.fastCount" :min="0" :max="50" />
-            <span style="margin-left:10px;color:#909399;font-size:12px">台</span>
+            <span style="margin-left:10px;color:var(--text-muted);font-size:12px">台</span>
           </el-form-item>
           <el-form-item label="快充功率/单价">
             <el-input-number v-model="stationForm.fastPower" :min="10" :max="240" :step="10" :precision="1" style="width:130px" />
-            <span style="margin:0 6px;color:#909399">kW</span>
+            <span style="margin:0 6px;color:var(--text-muted)">kW</span>
             <el-input-number v-model="stationForm.fastPrice" :min="0.1" :max="5" :step="0.1" :precision="2" style="width:110px" />
-            <span style="margin-left:6px;color:#909399">元/度</span>
+            <span style="margin-left:6px;color:var(--text-muted)">元/度</span>
           </el-form-item>
           <el-form-item label="慢充桩数量">
             <el-input-number v-model="stationForm.slowCount" :min="0" :max="50" />
-            <span style="margin-left:10px;color:#909399;font-size:12px">台</span>
+            <span style="margin-left:10px;color:var(--text-muted);font-size:12px">台</span>
           </el-form-item>
           <el-form-item label="慢充功率/单价">
             <el-input-number v-model="stationForm.slowPower" :min="3" :max="20" :step="1" :precision="1" style="width:130px" />
-            <span style="margin:0 6px;color:#909399">kW</span>
+            <span style="margin:0 6px;color:var(--text-muted)">kW</span>
             <el-input-number v-model="stationForm.slowPrice" :min="0.1" :max="5" :step="0.1" :precision="2" style="width:110px" />
-            <span style="margin-left:6px;color:#909399">元/度</span>
+            <span style="margin-left:6px;color:var(--text-muted)">元/度</span>
           </el-form-item>
         </template>
       </el-form>
@@ -131,8 +134,16 @@
 
 <script setup>
 import { ref, computed, onMounted } from 'vue'
+import { useRouter, useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import { ArrowLeft } from '@element-plus/icons-vue'
 import { adminApi } from '../../api'
+
+const router = useRouter()
+const route = useRoute()
+// 仅从看板卡片进入时显示返回按钮；侧边栏菜单进入不显示
+const showBack = computed(() => route.query.from === 'dashboard')
+const goBack = () => router.push('/admin/dashboard')
 
 const loading = ref(false)
 const saving = ref(false)
@@ -288,10 +299,12 @@ onMounted(load)
 <style scoped>
 .station-admin { padding: 4px; }
 .page-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 18px; }
-.page-header h2 { margin: 0 0 8px; font-size: 22px; color: #303133; }
-.page-header p { margin: 0; font-size: 13px; color: #909399; }
+.header-left { display: flex; align-items: center; gap: 12px; }
+.back-btn { flex-shrink: 0; margin-top: 2px; }
+.page-header h2 { margin: 0 0 8px; font-size: 22px; color: var(--text); }
+.page-header p { margin: 0; font-size: 13px; color: var(--text-muted); }
 .tools { display: flex; gap: 10px; }
-.panel { border-radius: 12px; }
+.panel { border-radius: var(--radius-lg); }
 .green { color: #67c23a; font-weight: 600; }
 .pile-tools { display: flex; gap: 8px; align-items: center; }
 </style>

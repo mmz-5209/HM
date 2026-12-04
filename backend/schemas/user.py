@@ -28,6 +28,16 @@ class UserUpdate(BaseModel):
     plateNumber: str | None = None
 
 
+class PasswordChangeReq(BaseModel):
+    oldPassword: str
+    newPassword: str
+
+
+class PhoneChangeReq(BaseModel):
+    phone: str
+    code: str
+
+
 class RechargeReq(BaseModel):
     amount: float
     payType: str = "微信支付"
@@ -37,6 +47,7 @@ class VehicleCreate(BaseModel):
     plate: str
     carModel: str | None = None
     portType: str = "快充"
+    isDefault: bool | None = False
 
 
 class UserInfo(BaseModel):

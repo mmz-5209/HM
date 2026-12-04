@@ -1,9 +1,12 @@
 <template>
   <div class="fault-page">
     <div class="page-header">
-      <div>
-        <h2>故障报修</h2>
-        <p>发现充电桩异常可直接提交工单，运维人员会在后台处理</p>
+      <div class="header-left">
+        <el-button v-if="showBack" class="back-btn" :icon="ArrowLeft" circle @click="goBack" />
+        <div>
+          <h2>故障报修</h2>
+          <p>发现充电桩异常可直接提交工单，运维人员会在后台处理</p>
+        </div>
       </div>
       <el-button @click="load">刷新记录</el-button>
     </div>
@@ -70,9 +73,17 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
+import { useRouter, useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
+import { ArrowLeft } from '@element-plus/icons-vue'
 import { stationApi, faultApi } from '../../api'
+
+const router = useRouter()
+const route = useRoute()
+// 仅从首页快捷功能进入时显示返回按钮；侧边栏菜单进入不显示
+const showBack = computed(() => route.query.from === 'home')
+const goBack = () => router.push('/home')
 
 const loading = ref(false)
 const submitting = ref(false)
@@ -122,8 +133,10 @@ onMounted(load)
 <style scoped>
 .fault-page { padding: 4px; }
 .page-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 18px; }
-.page-header h2 { margin: 0 0 8px; font-size: 22px; color: #303133; }
-.page-header p { margin: 0; font-size: 13px; color: #909399; }
-.panel { border-radius: 12px; margin-bottom: 18px; }
-.panel-title { font-size: 16px; font-weight: 600; color: #303133; }
+.header-left { display: flex; align-items: center; gap: 12px; }
+.back-btn { flex-shrink: 0; margin-top: 2px; }
+.page-header h2 { margin: 0 0 8px; font-size: 22px; color: var(--text); }
+.page-header p { margin: 0; font-size: 13px; color: var(--text-muted); }
+.panel { border-radius: var(--radius-lg); margin-bottom: 18px; }
+.panel-title { font-size: 16px; font-weight: 600; color: var(--text); }
 </style>
