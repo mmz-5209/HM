@@ -28,13 +28,9 @@
           <el-icon><List /></el-icon>
           <span>充电站列表</span>
         </el-menu-item>
-        <el-menu-item index="/orders">
-          <el-icon><Document /></el-icon>
-          <span>我的预约</span>
-        </el-menu-item>
         <el-menu-item index="/record">
           <el-icon><Timer /></el-icon>
-          <span>充电记录</span>
+          <span>预约与记录</span>
         </el-menu-item>
         <el-menu-item index="/recharge">
           <el-icon><Wallet /></el-icon>

@@ -102,9 +102,9 @@ import { stationApi, userApi, orderApi } from '../../api'
 const route = useRoute()
 const router = useRouter()
 // 仅从首页/站点列表（带来源标记）进入时显示返回按钮；侧边栏直接进入不显示
-const showBack = computed(() => ['home', 'orders'].includes(route.query.from))
+const showBack = computed(() => ['home', 'station', 'orders'].includes(route.query.from))
 const goBack = () => {
-  if (route.query.from === 'orders') return router.push('/orders')
+  if (route.query.from === 'orders') return router.push('/record')
   if (window.history.length > 1) router.back()
   else router.push('/station')
 }

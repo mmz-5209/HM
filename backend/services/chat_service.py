@@ -6,17 +6,23 @@ from models.user import User
 from services.serial import fmt_dt
 from services import notice_service
 from services import user_notice_service
+from services import llm_service
 from utils.response import ok, fail
 
 
 # 关键词 -> 自动答复（顺序优先，命中即返回）
 AI_RULES = [
+    (["开始", "怎么用", "如何使用", "使用说明", "登录", "注册", "你好", "在吗",
+      "新手", "第一步", "上手"],
+     "欢迎使用！您可以先在「充电站列表」或地图里挑选站点与空闲桩位，选好到店时间和时长下单预约；到店后在「预约与记录」里核销即可开始充电，有问题随时问我。"),
+    (["余额", "充值", "钱包", "账户金额", "充钱", "缴费"],
+     "在「充值记录」页面选择充值金额即可为账户余额充值；订单费用优先从余额扣除，结束后按实际充电时长结算。"),
     (["价格", "费用", "多少钱", "收费", "单价", "计费", "押金"],
      "充电费用按桩功率 × 使用时长 × 站点单价计算，下单时预约页会显示预支付金额；结束后按实际时长结算，多退少补。"),
     (["预约", "怎么订", "怎么约", "订桩", "订车", "时间段"],
      "在地图或充电站列表选择站点与空闲桩位，选好到店时间和时长即可下单，预约密码在订单详情里查看。"),
-    (["充电", "怎么充", "开始充", "枪", "扫码", "启动"],
-     "到店后在「我的预约」里输入桩位密码核销即可开始充电；充电结束点「结束充电」完成结算。"),
+    (["怎么充", "开始充", "怎么启动", "枪", "扫码", "启动", "核销", "桩位密码"],
+     "到店后在「预约与记录」里输入桩位密码核销即可开始充电；充电结束点「结束充电」完成结算。"),
     (["故障", "坏了", "用不了", "损坏", "报修", "投诉"],
      "如遇桩位故障，可在「故障报修」页填写问题描述并上传照片，我们会尽快安排工作人员处理。"),
     (["退款", "退费", "退钱", "取消订单", "撤单"],
@@ -31,12 +37,54 @@ AI_WELCOME = "您好，我是智能客服小充，请问有什么可以帮您？
 
 STATUS_TEXT = {"ai": "智能客服", "human": "人工客服", "closed": "已结束"}
 
+# 列长度上限，写入前截断兜底，避免超长触发 MySQL 1406 报错
+MSG_LIMIT = 2000
+
+
+def _clip(text: str, n: int = MSG_LIMIT) -> str:
+    text = text or ""
+    return text if len(text) <= n else text[:n]
+
 
 def _ai_reply(content: str) -> str:
     text = (content or "").lower()
     for keys, answer in AI_RULES:
         if any(k in text for k in keys):
             return answer
+    return AI_FALLBACK
+
+
+def _build_history(session_id: int, db: Session, max_rounds: int = 6) -> list[dict]:
+    """把本会话历史整理成大模型上下文：只取用户提问与 AI 回复，保留最近 N 轮"""
+    history = []
+    for m in _messages_of(session_id, db):
+        if m.sender == "user":
+            history.append({"role": "user", "content": m.content})
+        elif m.sender == "ai":
+            history.append({"role": "assistant", "content": m.content})
+    return history[-max_rounds * 2:]
+
+
+def _ai_reply_smart(session: ChatSession, content: str, db: Session) -> str:
+    """应答策略（演示优先可控）：
+    1. 先匹配本地规则话术——演示高频问题答案与系统实现严格一致，且秒回，不依赖模型网络；
+    2. 规则未命中时调大模型自然应答；
+    3. 模型未配置、失败或返回为空，回退兜底话术。
+    """
+    rule = _ai_reply(content)
+    if rule != AI_FALLBACK:
+        return rule
+
+    if llm_service.llm_enabled():
+        try:
+            history = _build_history(session.id, db)
+            history.append({"role": "user", "content": content})
+            answer = llm_service.chat(history)
+            if answer and answer.strip():
+                return answer
+            print("[llm] 大模型返回为空，回退兜底话术", flush=True)
+        except Exception as e:
+            print(f"[llm] 大模型应答失败，回退兜底话术: {e}", flush=True)
     return AI_FALLBACK
 
 
@@ -113,9 +161,9 @@ def user_send(user: User, content: str, db: Session):
         return fail("请输入消息内容")
     session = _get_or_create_session(user, db, reopen=True)
 
-    user_msg = ChatMessage(session_id=session.id, sender="user", content=content)
+    user_msg = ChatMessage(session_id=session.id, sender="user", content=_clip(content))
     db.add(user_msg)
-    session.last_msg = content
+    session.last_msg = _clip(content)
     session.last_time = datetime.now()
 
     if session.status == "human":
@@ -127,11 +175,18 @@ def user_send(user: User, content: str, db: Session):
             f"{user.phone}：{content[:30]}", ref_id=session.id,
         )
     else:
-        # 机器人接待：规则自动回复
-        answer = _ai_reply(content)
-        ai_msg = ChatMessage(session_id=session.id, sender="ai", content=answer)
+        # 机器人接待：优先大模型自然应答，未配置 Key、失败或返回为空时回退规则话术；
+        # 全程兜底，即使出现意外也返回固定话术，不向前端抛 500
+        try:
+            answer = _ai_reply_smart(session, content, db)
+        except Exception as e:
+            print(f"[chat] 应答异常，使用兜底话术: {e}", flush=True)
+            answer = AI_FALLBACK
+        if not (answer or "").strip():
+            answer = AI_FALLBACK
+        ai_msg = ChatMessage(session_id=session.id, sender="ai", content=_clip(answer))
         db.add(ai_msg)
-        session.last_msg = answer
+        session.last_msg = _clip(answer)
         db.commit()
 
     messages = db.query(ChatMessage) \
@@ -248,9 +303,9 @@ def admin_reply(session_id: int, content: str, db: Session):
         return fail("会话不存在")
     if session.status == "closed":
         return fail("该会话已结束，无法继续回复")
-    msg = ChatMessage(session_id=session.id, sender="admin", content=content)
+    msg = ChatMessage(session_id=session.id, sender="admin", content=_clip(content))
     db.add(msg)
-    session.last_msg = content
+    session.last_msg = _clip(content)
     session.unread_admin = 0
     session.unread_user = (session.unread_user or 0) + 1
     db.commit()

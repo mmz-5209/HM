@@ -38,7 +38,7 @@
         </div>
       </el-col>
       <el-col :xs="24" :sm="12" :md="6">
-        <div class="metric-card" @click="$router.push('/orders?from=home')">
+        <div class="metric-card" @click="$router.push('/record?from=home')">
           <div class="metric-icon orange"><el-icon><Clock /></el-icon></div>
           <div class="metric-body">
             <div class="metric-label">进行中预约</div>
@@ -122,7 +122,7 @@
           <template #header>
             <div class="panel-head">
               <span class="panel-title">最近预约</span>
-              <el-link type="primary" :underline="false" @click="$router.push('/orders')">全部订单</el-link>
+              <el-link type="primary" :underline="false" @click="$router.push('/record')">全部订单</el-link>
             </div>
           </template>
 

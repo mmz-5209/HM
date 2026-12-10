@@ -22,7 +22,13 @@
               <div class="msg-time">{{ m.createTime }}</div>
             </div>
           </div>
-          <div v-if="!messages.length" class="msg-empty">暂无消息</div>
+          <div v-if="thinking" class="msg-row left">
+            <div class="msg-bubble robot">
+              <div class="msg-who">智能客服</div>
+              <div class="msg-content typing">正在输入…</div>
+            </div>
+          </div>
+          <div v-if="!messages.length && !thinking" class="msg-empty">暂无消息</div>
         </div>
 
         <div v-if="status === 'closed' && !skipped" class="rate-box">
@@ -76,6 +82,7 @@ const status = ref('ai')
 const statusText = ref('智能客服')
 const input = ref('')
 const sending = ref(false)
+const thinking = ref(false)
 const unread = ref(0)
 const rating = ref(null)
 const ratingComment = ref('')
@@ -128,6 +135,7 @@ const send = async () => {
   const content = input.value.trim()
   if (!content || sending.value) return
   sending.value = true
+  thinking.value = true
   try {
     const r = await supportApi.send(content)
     if (r.code === 200) {
@@ -142,6 +150,7 @@ const send = async () => {
   } catch (e) {
     ElMessage.error(e.message || '发送失败')
   } finally {
+    thinking.value = false
     sending.value = false
   }
 }
@@ -276,6 +285,8 @@ onUnmounted(() => {
 .msg-bubble.robot { background: #eef2f1; border-bottom-left-radius: 4px; }
 .msg-who { font-size: 11px; opacity: 0.75; margin-bottom: 2px; }
 .msg-content { font-size: 14px; line-height: 1.6; white-space: pre-wrap; }
+.msg-content.typing { color: #8a9593; }
+.msg-content.typing::after { content: '…'; animation: dot-blink 1s infinite; }
 .msg-time { font-size: 11px; margin-top: 3px; opacity: 0.6; }
 .msg-empty { text-align: center; color: var(--text-muted); padding: 30px 0; font-size: 13px; }
 
@@ -293,4 +304,6 @@ onUnmounted(() => {
 
 .chat-pop-enter-active, .chat-pop-leave-active { transition: all 0.22s ease; }
 .chat-pop-enter-from, .chat-pop-leave-to { opacity: 0; transform: translateY(12px) scale(0.96); }
+
+@keyframes dot-blink { 0%, 100% { opacity: 0.2; } 50% { opacity: 1; } }
 </style>

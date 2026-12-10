@@ -60,7 +60,8 @@ export const favoriteApi = {
 // ==================== 客服（用户端）====================
 export const supportApi = {
   session: () => request.get('/support/session'),
-  send: (content) => request.post('/support/message', { content }),
+  // 大模型应答较慢，单独放宽到 30 秒，避免普通 10 秒超时先放弃
+  send: (content) => request.post('/support/message', { content }, { timeout: 30000 }),
   switchHuman: () => request.post('/support/switch-human'),
   unread: () => request.get('/support/unread'),
   close: () => request.post('/support/close'),

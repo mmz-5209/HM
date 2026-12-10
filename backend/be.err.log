@@ -8,3 +8,7 @@ INFO:     Started server process [32628]
 INFO:     Waiting for application startup.
 INFO:     Application startup complete.
 INFO:     Uvicorn running on http://127.0.0.1:8000 (Press CTRL+C to quit)
+Run time of job "task_scan (trigger: interval[0:01:00], next run at: 2026-12-04 17:49:39 CST)" was missed by 0:00:14.439090
+Run time of job "task_scan (trigger: interval[0:01:00], next run at: 2026-12-04 22:17:39 CST)" was missed by 0:00:53.649030
+Run time of job "task_scan (trigger: interval[0:01:00], next run at: 2026-12-04 22:18:39 CST)" was missed by 0:00:17.458196
+Run time of job "task_scan (trigger: interval[0:01:00], next run at: 2026-12-04 22:19:39 CST)" was missed by 0:00:03.087547

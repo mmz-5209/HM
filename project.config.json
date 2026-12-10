@@ -1,8 +1,11 @@
 {
   "setting": {
+    "urlCheck": false,
     "es6": true,
     "postcss": true,
     "minified": true,
+    "newFeature": true,
+    "bigPackageSizeSupport": true,
     "uglifyFileName": false,
     "enhance": true,
     "packNpmRelationList": [],
@@ -14,6 +17,7 @@
     "useCompilerPlugins": false
   },
   "compileType": "miniprogram",
+  "miniprogramRoot": "mp/dist/build/mp-weixin",
   "simulatorPluginLibVersion": {},
   "packOptions": {
     "ignore": [],

@@ -22,4 +22,14 @@ class Settings(BaseSettings):
     APP_HOST: str = os.getenv("APP_HOST", "127.0.0.1")
     APP_PORT: int = int(os.getenv("APP_PORT", "8000"))
 
+    # 大模型（OpenAI 兼容协议）客服；LLM_API_KEY 留空时回退关键词规则话术
+    # 默认智谱 GLM-4.7-Flash（长期免费），可换 DeepSeek 等其他兼容厂商
+    LLM_API_KEY: str = os.getenv("LLM_API_KEY", "")
+    LLM_BASE_URL: str = os.getenv("LLM_BASE_URL", "https://open.bigmodel.cn/api/paas/v4")
+    LLM_MODEL: str = os.getenv("LLM_MODEL", "glm-4-flash")
+    # 单次请求超时（秒）；演示场景宁可快速失败兜底，也不要长时间卡住
+    LLM_TIMEOUT: int = int(os.getenv("LLM_TIMEOUT", "12"))
+    # 模型接口报错（限流/5xx/超时）时的额外重试次数
+    LLM_MAX_RETRIES: int = int(os.getenv("LLM_MAX_RETRIES", "1"))
+
 settings = Settings()

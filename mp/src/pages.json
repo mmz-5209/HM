@@ -57,6 +57,14 @@
       "style": { "navigationBarTitleText": "我的" }
     },
     {
+      "path": "pages/support/index",
+      "style": { "navigationBarTitleText": "在线客服" }
+    },
+    {
+      "path": "pages/notice/index",
+      "style": { "navigationBarTitleText": "站内通知" }
+    },
+    {
       "path": "pages/admin/login",
       "style": { "navigationBarTitleText": "管理员登录" }
     },

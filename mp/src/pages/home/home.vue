@@ -123,17 +123,27 @@ const goOrderDetail = (id) => uni.navigateTo({ url: `/pages/order/detail?id=${id
 
 const loadAll = async () => {
   loading.value = true
+  // 公开站点，未登录也展示
   try {
-    const [info, orderRes, favRes, stRes] = await Promise.all([
-      userApi.info(), orderApi.list('all'), favoriteApi.list(), stationApi.list('')
-    ])
-    if (info.code === 200) user.value = info.data
-    if (orderRes.code === 200) orders.value = orderRes.data
-    if (favRes.code === 200) favorites.value = favRes.data
+    const stRes = await stationApi.list('')
     if (stRes.code === 200) stations.value = stRes.data
-  } finally {
-    loading.value = false
+  } catch (e) { /* 静默 */ }
+  // 登录态相关数据，未登录跳过
+  if (uni.getStorageSync('userPhone')) {
+    try {
+      const info = await userApi.info()
+      if (info.code === 200) user.value = info.data
+    } catch (e) { /* 静默 */ }
+    try {
+      const o = await orderApi.list('all')
+      if (o.code === 200) orders.value = o.data
+    } catch (e) { /* 静默 */ }
+    try {
+      const f = await favoriteApi.list()
+      if (f.code === 200) favorites.value = f.data
+    } catch (e) { /* 静默 */ }
   }
+  loading.value = false
 }
 
 onMounted(loadAll)

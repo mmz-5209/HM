@@ -15,9 +15,9 @@ const routes = [
     redirect: '/home',
     children: [
       { path: 'home', component: () => import('../views/user/Home.vue') },
-      { path: 'station', component: () => import('../views/user/Station.vue') },
+      { path: 'station', component: () => import('../views/user/StationOrder.vue') },
       { path: 'reserve/:stationId', component: () => import('../views/user/Reserve.vue') },
-      { path: 'orders', component: () => import('../views/user/OrderList.vue') },
+      { path: 'orders', redirect: '/record' },
       { path: 'order/:orderId', component: () => import('../views/user/OrderDetail.vue') },
       { path: 'record', component: () => import('../views/user/Record.vue') },
       { path: 'recharge', component: () => import('../views/user/Recharge.vue') },

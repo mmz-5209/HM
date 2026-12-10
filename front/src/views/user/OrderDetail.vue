@@ -96,7 +96,7 @@ import { orderApi } from '../../api'
 
 const route = useRoute()
 const router = useRouter()
-const goBack = () => { if (window.history.length > 1) router.back(); else router.push('/orders') }
+const goBack = () => { if (window.history.length > 1) router.back(); else router.push('/record') }
 const loading = ref(false)
 const acting = ref(false)
 const order = ref({})
@@ -161,7 +161,7 @@ const cancel = async () => {
   const res = await orderApi.cancel(order.value.id)
   if (res.code === 200) {
     ElMessage.success(`已取消，退款 ￥${res.data.refundAmount}`)
-    router.push('/orders')
+    router.push('/record')
   } else {
     ElMessage.error(res.msg)
   }

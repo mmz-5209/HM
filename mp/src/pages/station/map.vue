@@ -1,13 +1,97 @@
 <template>
-  <view class="ph-page">
-    <view class="ph-title">充电桩地图</view>
+  <view class="map-page">
+    <view class="map-wrap">
+      <map class="map" :latitude="center.lat" :longitude="center.lng" :markers="markers" :scale="13"
+        @markertap="onMarkerTap" />
+      <view class="search-bar">
+        <input class="search-input" v-model="keyword" placeholder="搜索附近充电站" placeholder-class="ph"
+          confirm-type="search" @confirm="reload" />
+      </view>
+    </view>
+
+    <!-- 底部站点卡片 -->
+    <scroll-view scroll-y class="station-panel">
+      <view v-for="s in list" :key="s.id" class="card station-card"
+        :class="{ active: selectedId === s.id }" @click="pick(s.id)">
+        <view class="station-head">
+          <view class="station-name">{{ s.name }}</view>
+          <text class="tag" :class="s.type === '快充' ? 'tag-red' : 'tag-green'">{{ s.type }}</text>
+        </view>
+        <view class="station-meta">空闲 {{ s.freePiles }}/{{ s.totalPiles }} 桩 · ￥{{ s.price }}/度</view>
+        <view class="station-addr">{{ s.address }}</view>
+        <view class="station-ops">
+          <button class="btn-plain btn-sm" @click="goReserve(s.id)">查看桩位</button>
+          <button class="btn-primary btn-sm" :disabled="s.freePiles === 0" @click="goReserve(s.id)">预约</button>
+        </view>
+      </view>
+      <view v-if="list.length === 0" class="empty">地图周边暂无站点</view>
+    </scroll-view>
   </view>
 </template>
 
 <script setup>
+import { ref, computed, onMounted } from 'vue'
+import { stationApi } from '../../api'
+
+const keyword = ref('')
+const list = ref([])
+const selectedId = ref(null)
+// 默认重庆主城坐标
+const center = ref({ lat: 29.563, lng: 106.551 })
+
+const markers = computed(() => list.value.map((s, i) => ({
+  id: i,
+  stationId: s.id,
+  latitude: Number(s.lat),
+  longitude: Number(s.lng),
+  title: s.name,
+  callout: {
+    content: `${s.name}\n空闲 ${s.freePiles}/${s.totalPiles} · ￥${s.price}/度`,
+    display: 'BYCLICK',
+    borderRadius: 8,
+    padding: 8,
+    bgColor: '#ffffff',
+    color: '#111827',
+  },
+})))
+
+const reload = async () => {
+  try {
+    const res = await stationApi.list(keyword.value.trim())
+    if (res.code === 200) {
+      list.value = res.data || []
+      const first = list.value[0]
+      if (first) center.value = { lat: Number(first.lat), lng: Number(first.lng) }
+    }
+  } catch (e) { /* 静默 */ }
+}
+
+const onMarkerTap = (e) => {
+  const m = markers.value.find(x => x.id === e.markerId)
+  if (m) pick(m.stationId)
+}
+const pick = (id) => {
+  selectedId.value = id
+  const s = list.value.find(x => x.id === id)
+  if (s) center.value = { lat: Number(s.lat), lng: Number(s.lng) }
+}
+const goReserve = (id) => uni.navigateTo({ url: `/pages/reserve/index?stationId=${id}` })
+
+onMounted(reload)
 </script>
 
 <style scoped>
-.ph-page { padding: 40rpx; }
-.ph-title { font-size: 30rpx; color: #6b7280; }
+.map-page { height: 100vh; display: flex; flex-direction: column; }
+.map-wrap { position: relative; height: 52vh; }
+.map { width: 100%; height: 100%; }
+.search-bar { position: absolute; top: 24rpx; left: 24rpx; right: 24rpx; }
+.search-input { background: #fff; border-radius: 14rpx; padding: 20rpx 24rpx; font-size: 28rpx; }
+.station-panel { flex: 1; padding: 24rpx; box-sizing: border-box; }
+.station-card { padding: 28rpx; }
+.station-card.active { border: 2rpx solid #0ea77b; }
+.station-head { display: flex; justify-content: space-between; align-items: center; }
+.station-name { font-size: 28rpx; font-weight: 600; color: #111827; }
+.station-meta { font-size: 24rpx; color: #6b7280; margin: 12rpx 0; }
+.station-addr { font-size: 22rpx; color: #9ca3af; margin-bottom: 16rpx; }
+.station-ops { display: flex; justify-content: flex-end; gap: 16rpx; }
 </style>

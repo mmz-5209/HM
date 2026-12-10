@@ -6,7 +6,10 @@ function request(options) {
   return new Promise((resolve, reject) => {
     const header = { ...(options.header || {}) }
     const phone = uni.getStorageSync('userPhone')
-    if (phone) header['Authorization'] = phone
+    if (phone) {
+      header['Authorization'] = phone
+      header['user-phone'] = phone
+    }
     const adminToken = uni.getStorageSync('adminToken')
     if (adminToken) header['admin-token'] = adminToken
 
@@ -26,16 +29,21 @@ function request(options) {
         }
       },
       fail: (err) => {
-        uni.showToast({ title: '网络异常，请稍后再试', icon: 'none' })
+        console.error('[request fail]', options.url, err)
+        const errMsg = (err && err.errMsg) || '网络异常，请稍后再试'
+        uni.showToast({ title: errMsg, icon: 'none' })
         reject(err)
       }
     })
   })
 }
 
-export default {
+const http = {
   get: (url, data) => request({ url, method: 'GET', data }),
   post: (url, data) => request({ url, method: 'POST', data }),
   put: (url, data) => request({ url, method: 'PUT', data }),
   delete: (url, data) => request({ url, method: 'DELETE', data })
 }
+
+export { http }
+export default http
