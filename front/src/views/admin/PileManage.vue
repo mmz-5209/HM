@@ -25,6 +25,9 @@
       <el-col :xs="24" :sm="12" :md="6">
         <div class="sum-card"><div class="sum-label">故障 / 离线</div><div class="sum-val red">{{ stats.abnormal }}</div></div>
       </el-col>
+      <el-col :xs="24" :sm="12" :md="6">
+        <div class="sum-card"><div class="sum-label">已预约</div><div class="sum-val blue">{{ stats.reserved }}</div></div>
+      </el-col>
     </el-row>
 
     <el-card class="panel" shadow="never">
@@ -38,6 +41,7 @@
           <el-option label="充电中" :value="1" />
           <el-option label="故障" :value="2" />
           <el-option label="离线" :value="3" />
+          <el-option label="已预约" :value="4" />
         </el-select>
       </div>
 
@@ -87,14 +91,16 @@ const statusMap = {
   0: { text: '空闲', type: 'success' },
   1: { text: '充电中', type: 'warning' },
   2: { text: '故障', type: 'danger' },
-  3: { text: '离线', type: 'info' }
+  3: { text: '离线', type: 'info' },
+  4: { text: '已预约', type: 'primary' }
 }
 
 const stats = computed(() => ({
   total: piles.value.length,
   fast: piles.value.filter(p => p.pileType === '快充').length,
   slow: piles.value.filter(p => p.pileType === '慢充').length,
-  abnormal: piles.value.filter(p => p.status === 2 || p.status === 3).length
+  abnormal: piles.value.filter(p => p.status === 2 || p.status === 3).length,
+  reserved: piles.value.filter(p => p.status === 4).length
 }))
 
 const filtered = computed(() => {

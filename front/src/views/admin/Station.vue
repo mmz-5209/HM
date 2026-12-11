@@ -115,7 +115,7 @@
         </el-table-column>
         <el-table-column prop="statusText" label="状态" width="100">
           <template #default="{ row }">
-            <el-tag size="small" :type="row.status === 0 ? 'success' : row.status === 1 ? 'warning' : 'danger'">
+            <el-tag size="small" :type="row.status === 0 ? 'success' : row.status === 1 ? 'warning' : row.status === 4 ? 'primary' : 'danger'">
               {{ row.statusText }}
             </el-tag>
           </template>

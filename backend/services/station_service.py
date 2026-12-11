@@ -3,6 +3,7 @@ from models.station import Station
 from models.pile import Pile
 from utils.response import ok, fail
 from services.serial import serialize_station, serialize_pile
+from services import pile_service
 
 
 def list_stations(keyword: str | None, db: Session):
@@ -11,10 +12,12 @@ def list_stations(keyword: str | None, db: Session):
     if keyword:
         q = q.filter(Station.name.like(f"%{keyword}%"))
     stations = q.order_by(Station.id.asc()).all()
+    pile_service.sync_pile_statuses(db)
+    reserved_ids = pile_service.reserved_pile_ids(db)
     data = []
     for s in stations:
         piles = db.query(Pile).filter(Pile.station_id == s.id).all()
-        data.append(serialize_station(s, piles))
+        data.append(serialize_station(s, piles, reserved_ids))
     return ok(data)
 
 
@@ -22,8 +25,10 @@ def station_detail(station_id: int, db: Session):
     s = db.query(Station).filter(Station.id == station_id).first()
     if not s:
         return fail("充电站不存在")
+    pile_service.sync_pile_statuses(db, station_id)
+    reserved_ids = pile_service.reserved_pile_ids(db, station_id)
     piles = db.query(Pile).filter(Pile.station_id == s.id).all()
-    data = serialize_station(s, piles)
+    data = serialize_station(s, piles, reserved_ids)
     data["piles"] = [serialize_pile(p) for p in piles]
     return ok(data)
 
@@ -108,6 +113,7 @@ def delete_station(station_id: int, db: Session):
 
 
 def list_piles(station_id: int | None, db: Session):
+    pile_service.sync_pile_statuses(db, station_id)
     q = db.query(Pile)
     if station_id:
         q = q.filter(Pile.station_id == station_id)
@@ -144,6 +150,8 @@ def toggle_pile(pile_id: int, status: int, db: Session):
     p = db.query(Pile).filter(Pile.id == pile_id).first()
     if not p:
         return fail("桩位不存在")
+    if status == 0 and pile_service.active_order_of_pile(pile_id, db):
+        return fail("该桩位已被预约或正在充电，暂不能手动置为空闲")
     p.status = status
     db.commit()
     return ok({"status": p.status}, "桩位状态已更新")

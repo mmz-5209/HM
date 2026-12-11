@@ -40,7 +40,7 @@
           <div class="metric-body">
             <div class="metric-label">空闲枪位</div>
             <div class="metric-value green"><CountUp :value="statData.gunStatus.free" /></div>
-            <div class="metric-foot"><span class="blue">充电中 {{ statData.gunStatus.charging }}</span> · <span class="red">故障 {{ statData.gunStatus.fault }}</span></div>
+            <div class="metric-foot"><span class="blue">已预约 {{ statData.gunStatus.reserved || 0 }}</span> · 充电中 {{ statData.gunStatus.charging }} · <span class="red">故障 {{ statData.gunStatus.fault }}</span></div>
           </div>
         </div>
       </el-col>

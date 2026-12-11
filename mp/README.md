@@ -1,4 +1,4 @@
-# 充电桩预约调度 · 微信小程序（uni-app Vue3）
+# 共享充电桩预约调度系统 · 微信小程序（uni-app Vue3）
 
 基于 uni-app（Vue3 + Vite）的微信小程序工程，后端复用现有 FastAPI 服务，前端由原 Element Plus 网页迁移重写。
 

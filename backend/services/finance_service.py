@@ -174,7 +174,7 @@ def update_rule(payload: dict, db: Session):
 
 # ==================== 系统设置 ====================
 DEFAULT_SETTINGS = {
-    "systemName": "共享充电桩预约系统",
+    "systemName": "共享充电桩预约调度系统",
     "servicePhone": "400-123-4567",
     "defaultPrice": "1.2",
     "timeoutMinute": "30",

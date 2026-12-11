@@ -7,7 +7,7 @@
         </view>
         <text class="fav-on" @click="remove(s)">★ 已收藏</text>
       </view>
-      <view class="station-meta">空闲 {{ s.freePiles }}/{{ s.totalPiles }} 桩 · ￥{{ s.price }}/度</view>
+      <view class="station-meta">空闲 {{ s.freePiles }}/{{ s.totalPiles }} 桩<text v-if="s.reservedPiles" class="reserved-text"> · 已预约 {{ s.reservedPiles }}</text> · ￥{{ s.price }}/度</view>
       <view class="station-addr">{{ s.address }}</view>
       <view class="station-ops">
         <button class="btn-plain btn-sm" @click="remove(s)">取消收藏</button>
@@ -20,6 +20,7 @@
 
 <script setup>
 import { ref, onMounted } from 'vue'
+import { onShow } from '@dcloudio/uni-app'
 import { favoriteApi } from '../../api'
 
 const list = ref([])
@@ -38,6 +39,7 @@ const remove = async (s) => {
 const goReserve = (id) => uni.navigateTo({ url: `/pages/reserve/index?stationId=${id}` })
 
 onMounted(load)
+onShow(() => { load() })
 </script>
 
 <style scoped>
@@ -45,6 +47,7 @@ onMounted(load)
 .station-name { font-size: 28rpx; font-weight: 600; color: #111827; display: flex; gap: 12rpx; align-items: center; }
 .fav-on { color: #f5a623; font-size: 24rpx; }
 .station-meta { font-size: 26rpx; color: #6b7280; margin: 16rpx 0; }
+.reserved-text { color: #409eff; }
 .station-addr { font-size: 22rpx; color: #9ca3af; margin-bottom: 20rpx; }
 .station-ops { display: flex; justify-content: flex-end; gap: 16rpx; }
 </style>

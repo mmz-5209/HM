@@ -39,6 +39,7 @@
             <div class="card-stats">
               <div class="mini"><div class="mini-num">{{ s.totalPiles }}</div><div class="mini-label">总桩位</div></div>
               <div class="mini"><div class="mini-num green">{{ s.freePiles }}</div><div class="mini-label">空闲</div></div>
+              <div class="mini" v-if="s.reservedPiles"><div class="mini-num reserved">{{ s.reservedPiles }}</div><div class="mini-label">已预约</div></div>
               <div class="mini"><div class="mini-num red">￥{{ s.price }}</div><div class="mini-label">每度</div></div>
             </div>
 
@@ -65,7 +66,7 @@
       <div class="dialog-sub">{{ current.address }} · ￥{{ current.price }}/度 · 开放 {{ current.openTime || '24小时' }}</div>
       <div class="pile-grid">
         <div v-for="p in current.piles" :key="p.id" class="pile-chip"
-          :class="{ busy: p.status === 1, fault: p.status >= 2 }">
+          :class="{ busy: p.status === 1, reserved: p.status === 4, fault: p.status === 2 || p.status === 3 }">
           <div class="chip-no">{{ p.deviceNo }}</div>
           <div class="chip-status">{{ p.statusText }}</div>
           <div class="chip-power">{{ p.power }}kW</div>
@@ -153,7 +154,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { ArrowLeft, Cpu, Location, Clock, MagicStick } from '@element-plus/icons-vue'
@@ -192,15 +193,24 @@ const sorted = computed(() => {
 const onSearch = () => { activeKeyword.value = keyword.value.trim() }
 const isFavorite = (id) => favorites.value.some(f => f.id === id)
 
-const loadStationsAndFav = async () => {
-  stationLoading.value = true
+const loadStationsAndFav = async (silent = false) => {
+  if (!silent) stationLoading.value = true
   try {
     const [sRes, fRes] = await Promise.all([stationApi.list(''), favoriteApi.list()])
     if (sRes.code === 200) stations.value = sRes.data
     if (fRes.code === 200) favorites.value = fRes.data
   } finally {
-    stationLoading.value = false
+    if (!silent) stationLoading.value = false
   }
+}
+
+// 桩位状态是共享的：其他用户预约后，停留在本页的人也要看到最新状态
+let refreshTimer = null
+const refreshPileStates = async () => {
+  await loadStationsAndFav(true)
+  if (!detailDialog.value || !current.value?.id) return
+  const res = await stationApi.detail(current.value.id)
+  if (res.code === 200) current.value = res.data
 }
 
 const toggleFavorite = async (s) => {
@@ -314,7 +324,11 @@ function chooseStation(row) {
   router.push(`/reserve/${row.id}?from=station&hours=${durationHours.value}`)
 }
 
-onMounted(loadStationsAndFav)
+onMounted(() => {
+  loadStationsAndFav()
+  refreshTimer = setInterval(refreshPileStates, 15000)
+})
+onUnmounted(() => clearInterval(refreshTimer))
 </script>
 
 <style scoped>
@@ -343,6 +357,7 @@ onMounted(loadStationsAndFav)
 .mini { text-align: center; }
 .mini-num { font-size: 20px; font-weight: 700; color: #0ea77b; }
 .mini-num.green { color: #67c23a; }
+.mini-num.reserved { color: #409eff; }
 .mini-num.red { color: #f56c6c; font-size: 16px; }
 .mini-label { font-size: 12px; color: var(--text-muted); }
 .card-ops { display: flex; gap: 8px; margin-top: 16px; }
@@ -352,6 +367,7 @@ onMounted(loadStationsAndFav)
 .pile-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 10px; }
 .pile-chip { border: 1px solid var(--border-strong); border-radius: 8px; padding: 10px; text-align: center; }
 .pile-chip.busy { background: #fdf6ec; border-color: #f5dab1; }
+.pile-chip.reserved { background: #ecf5ff; border-color: #b6d8fb; }
 .pile-chip.fault { background: #fef0f0; border-color: #fbc4c4; }
 .chip-no { font-weight: 600; color: var(--text); }
 .chip-status { font-size: 12px; color: var(--text-muted); margin: 4px 0; }

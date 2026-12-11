@@ -53,12 +53,14 @@
 
           <div class="pile-grid">
             <div v-for="p in piles" :key="p.id" class="pile-chip"
-              :class="{ busy: p.status === 1, fault: p.status >= 2, active: form.pileId === p.id }"
+              :class="{ busy: p.status === 1, reserved: p.status === 4,
+                fault: p.status === 2 || p.status === 3, active: form.pileId === p.id }"
               @click="pickPile(p)">
               <div class="chip-no">{{ p.deviceNo }}</div>
               <div class="chip-status">{{ p.statusText }}</div>
             </div>
           </div>
+          <div class="pile-legend">蓝色「已预约」表示已被其他用户预约，暂不可选；状态会每 15 秒自动刷新。</div>
         </el-card>
       </el-col>
 
@@ -86,6 +88,7 @@
           <div class="fee-row"><span>地址</span><b class="small">{{ station.address }}</b></div>
           <div class="fee-row"><span>开放时间</span><b>{{ station.openTime || '24 小时' }}</b></div>
           <div class="fee-row"><span>空闲桩</span><b>{{ station.freePiles }}/{{ station.totalPiles }}</b></div>
+          <div class="fee-row" v-if="station.reservedPiles"><span>已预约</span><b>{{ station.reservedPiles }}</b></div>
         </el-card>
       </el-col>
     </el-row>
@@ -93,7 +96,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { ArrowLeft } from '@element-plus/icons-vue'
@@ -133,6 +136,22 @@ const estimateFee = computed(() =>
   (estimatePower.value * form.value.durationHours * (station.value.price || 0)).toFixed(2))
 
 const disabledDate = (d) => d.getTime() < Date.now() - 86400000
+
+// 其他用户下单后，当前页面的桩位状态也要跟着变
+let refreshTimer
+const refreshPiles = async () => {
+  const res = await stationApi.detail(route.params.stationId)
+  if (res.code !== 200) return
+  station.value = res.data
+  piles.value = res.data.piles || []
+  if (form.value.pileId) {
+    const picked = piles.value.find(p => p.id === form.value.pileId)
+    if (!picked || picked.status !== 0) {
+      form.value.pileId = null
+      ElMessage.warning('你选择的桩位刚刚被其他用户预约，已取消选择，请重新选择')
+    }
+  }
+}
 
 const pickPile = (p) => {
   if (p.status !== 0) {
@@ -195,7 +214,11 @@ const submit = async () => {
   }
 }
 
-onMounted(loadData)
+onMounted(() => {
+  loadData()
+  refreshTimer = setInterval(refreshPiles, 15000)
+})
+onUnmounted(() => clearInterval(refreshTimer))
 </script>
 
 <style scoped>
@@ -216,7 +239,10 @@ onMounted(loadData)
 .pile-chip:hover { border-color: #0ea77b; }
 .pile-chip.active { border-color: #0ea77b; background: #e8f7f2; }
 .pile-chip.busy { background: #fdf6ec; border-color: #f5dab1; cursor: not-allowed; }
+.pile-chip.reserved { background: #ecf5ff; border-color: #b6d8fb; color: #409eff; cursor: not-allowed; }
+.pile-chip.reserved .chip-no, .pile-chip.reserved .chip-status { color: #409eff; }
 .pile-chip.fault { background: #fef0f0; border-color: #fbc4c4; cursor: not-allowed; }
+.pile-legend { font-size: 12px; color: var(--text-muted); margin-top: 10px; line-height: 1.6; }
 .chip-no { font-size: 14px; font-weight: 600; color: var(--text); }
 .chip-status { font-size: 12px; color: var(--text-muted); margin-top: 4px; }
 

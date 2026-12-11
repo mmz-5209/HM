@@ -59,8 +59,9 @@ const form = ref({ deviceNo: '', pileType: '快充', power: 60, price: 1.2 })
 
 const statusOptions = [
   { v: 0, label: '空闲' }, { v: 1, label: '充电中' }, { v: 2, label: '故障' }, { v: 3, label: '离线' },
+  { v: 4, label: '已预约' },
 ]
-const statusTag = (s) => ['tag-green', 'tag-warn', 'tag-red', 'tag-info'][s] || 'tag-info'
+const statusTag = (s) => ['tag-green', 'tag-warn', 'tag-red', 'tag-info', 'tag-blue'][s] || 'tag-info'
 
 const load = async () => {
   try {

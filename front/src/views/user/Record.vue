@@ -99,7 +99,7 @@
             <el-form-item label="指定桩位">
               <el-select v-model="form.pileId" placeholder="不选则系统自动分配空闲桩" clearable style="width: 100%">
                 <el-option v-for="p in availablePiles" :key="p.id"
-                  :label="`${p.deviceNo} · ${p.pileType} · ${p.power}kW · ￥${p.price}/度`"
+                  :label="`${p.deviceNo} · ${p.pileType} · ${p.power}kW · ￥${p.price}/度 · ${p.statusText}`"
                   :value="p.id" :disabled="p.status !== 0" />
               </el-select>
             </el-form-item>

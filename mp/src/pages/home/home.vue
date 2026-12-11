@@ -46,7 +46,7 @@
           <view class="station-name">{{ s.name }}
             <text class="tag" :class="s.type === '快充' ? 'tag-red' : 'tag-green'">{{ s.type }}</text>
           </view>
-          <view class="station-meta">空闲 {{ s.freePiles }}/{{ s.totalPiles }} 桩 · ￥{{ s.price }}/度</view>
+          <view class="station-meta">空闲 {{ s.freePiles }}/{{ s.totalPiles }} 桩<text v-if="s.reservedPiles" class="reserved-text"> · 已预约 {{ s.reservedPiles }}</text> · ￥{{ s.price }}/度</view>
           <view class="station-addr">{{ s.address }}</view>
         </view>
         <view class="station-op">
@@ -95,6 +95,7 @@
 
 <script setup>
 import { ref, computed, onMounted } from 'vue'
+import { onShow } from '@dcloudio/uni-app'
 import { userApi, stationApi, orderApi, favoriteApi } from '../../api'
 
 const user = ref({})
@@ -147,6 +148,7 @@ const loadAll = async () => {
 }
 
 onMounted(loadAll)
+onShow(() => { loadAll() })
 </script>
 
 <style scoped>
@@ -182,6 +184,7 @@ onMounted(loadAll)
 .tag-red { background: #fef0f0; color: #f56c6c; }
 .tag-green { background: #e8f7f2; color: #0ea77b; }
 .station-meta { font-size: 24rpx; color: #6b7280; margin: 10rpx 0; }
+.reserved-text { color: #409eff; }
 .station-addr { font-size: 22rpx; color: #9ca3af; }
 .btn-mini { background: #0ea77b; color: #fff; font-size: 24rpx; border-radius: 12rpx; padding: 0 24rpx; height: 56rpx; line-height: 56rpx; margin: 0; }
 .btn-mini[disabled] { background: #f2f3f5; color: #9ca3af; }

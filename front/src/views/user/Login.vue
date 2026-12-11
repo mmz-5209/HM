@@ -1,7 +1,7 @@
 <template>
   <div class="login-container">
     <el-card class="login-card">
-      <h2 class="title">共享充电桩预约系统</h2>
+      <h2 class="title">共享充电桩预约调度系统</h2>
 
       <el-tabs v-model="activeTab" class="login-tabs">
         <!-- 方式1：账号密码登录 -->

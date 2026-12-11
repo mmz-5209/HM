@@ -42,7 +42,7 @@ async def lifespan(app: FastAPI):
     scheduler.shutdown(wait=False)
 
 
-app = FastAPI(title="充电桩预约调度系统后端", version="1.1.0", lifespan=lifespan)
+app = FastAPI(title="共享充电桩预约调度系统后端", version="1.1.0", lifespan=lifespan)
 
 # 允许前端 5174 直连；走 vite 代理时其实用不到，但留着方便联调
 app.add_middleware(

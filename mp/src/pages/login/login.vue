@@ -1,7 +1,7 @@
 <template>
   <view class="login-page">
     <view class="brand">
-      <view class="brand-title">共享充电桩预约系统</view>
+      <view class="brand-title">共享充电桩预约调度系统</view>
       <view class="brand-sub">绿色出行 · 便捷充电</view>
     </view>
 

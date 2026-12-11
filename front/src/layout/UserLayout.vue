@@ -4,7 +4,7 @@
     <div class="sidebar">
       <div class="sidebar-logo">
         <el-icon class="logo-icon"><Lightning /></el-icon>
-        <span>充电桩系统</span>
+        <span>共享充电桩预约调度系统</span>
       </div>
 
       <!-- 导航菜单（仅页面跳转项） -->

@@ -4,7 +4,7 @@
     <view class="card">
       <view class="station-name">{{ station.name || '选择站点' }}</view>
       <view class="station-addr">{{ station.address }}</view>
-      <view class="station-meta">开放 {{ station.openTime || '24 小时' }} · 空闲 {{ station.freePiles }}/{{ station.totalPiles }} 桩 · ￥{{ station.price }}/度</view>
+      <view class="station-meta">开放 {{ station.openTime || '24 小时' }} · 空闲 {{ station.freePiles }}/{{ station.totalPiles }} 桩<text v-if="station.reservedPiles" class="reserved-text"> · 已预约 {{ station.reservedPiles }}</text> · ￥{{ station.price }}/度</view>
     </view>
 
     <!-- 预约时段 -->
@@ -39,12 +39,14 @@
       <view class="label" style="margin-top:24rpx">指定桩位（可选）</view>
       <view class="pile-grid">
         <view v-for="p in piles" :key="p.id" class="pile-chip"
-          :class="{ busy: p.status === 1, fault: p.status >= 2, active: form.pileId === p.id }"
+          :class="{ busy: p.status === 1, reserved: p.status === 4,
+            fault: p.status === 2 || p.status === 3, active: form.pileId === p.id }"
           @click="pickPile(p)">
           <view class="chip-no">{{ p.deviceNo }}</view>
           <view class="chip-status">{{ p.statusText }}</view>
         </view>
       </view>
+      <view class="pile-tip">蓝色「已预约」= 已被其他用户预约，暂不可选；状态自动刷新。</view>
     </view>
 
     <!-- 费用预结算 -->
@@ -63,11 +65,12 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
-import { onLoad } from '@dcloudio/uni-app'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { onLoad, onShow, onHide } from '@dcloudio/uni-app'
 import { stationApi, userApi, orderApi } from '../../api'
 
 const stationId = ref(null)
+const loaded = ref(false)
 const station = ref({})
 const piles = ref([])
 const user = ref({})
@@ -90,6 +93,34 @@ const pickPile = (p) => {
   form.value.portType = p.pileType
 }
 
+// 回到本页或停留时自动刷新，其他用户的预约会立即体现为“已预约”
+let refreshTimer = null
+const refreshPiles = async () => {
+  if (!stationId.value) return
+  try {
+    const res = await stationApi.detail(stationId.value)
+    if (res.code !== 200) return
+    station.value = res.data
+    piles.value = res.data.piles || []
+    if (form.value.pileId) {
+      const picked = piles.value.find(p => p.id === form.value.pileId)
+      if (!picked || picked.status !== 0) {
+        form.value.pileId = null
+        uni.showToast({ title: '所选桩位刚刚被预约，请重新选择', icon: 'none' })
+      }
+    }
+  } catch (e) { /* 静默 */ }
+}
+
+const startRefresh = () => {
+  stopRefresh()
+  refreshTimer = setInterval(refreshPiles, 15000)
+}
+const stopRefresh = () => {
+  if (refreshTimer) clearInterval(refreshTimer)
+  refreshTimer = null
+}
+
 const loadData = async () => {
   try {
     const sRes = await stationApi.detail(stationId.value)
@@ -107,6 +138,7 @@ const loadData = async () => {
   const pad = (n) => String(n).padStart(2, '0')
   form.value.arriveDate = `${t.getFullYear()}-${pad(t.getMonth() + 1)}-${pad(t.getDate())}`
   form.value.arriveTime = `${pad(t.getHours())}:${pad(t.getMinutes())}`
+  loaded.value = true
 }
 
 const submit = async () => {
@@ -139,6 +171,12 @@ onLoad((opts) => {
   }
 })
 onMounted(loadData)
+onShow(() => {
+  if (loaded.value) refreshPiles()
+  startRefresh()
+})
+onHide(stopRefresh)
+onUnmounted(stopRefresh)
 </script>
 
 <style scoped>
@@ -152,7 +190,11 @@ onMounted(loadData)
 .pile-chip { border: 1rpx solid #eceef2; border-radius: 12rpx; padding: 18rpx 8rpx; text-align: center; background: #fff; }
 .pile-chip.active { border-color: #0ea77b; background: #e8f7f2; }
 .pile-chip.busy { background: #fdf6ec; border-color: #f5dab1; }
+.pile-chip.reserved { background: #ecf5ff; border-color: #b6d8fb; }
+.pile-chip.reserved .chip-no, .pile-chip.reserved .chip-status { color: #409eff; }
 .pile-chip.fault { background: #fef0f0; border-color: #fbc4c4; }
+.pile-tip { font-size: 20rpx; color: #9ca3af; margin-top: 14rpx; line-height: 1.5; }
+.reserved-text { color: #409eff; }
 .chip-no { font-size: 24rpx; font-weight: 600; color: #111827; }
 .chip-status { font-size: 20rpx; color: #9ca3af; margin-top: 6rpx; }
 .station-name { font-size: 32rpx; font-weight: 700; color: #111827; }

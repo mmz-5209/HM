@@ -1,7 +1,7 @@
 <template>
   <div class="admin-login-container">
     <el-card class="login-card">
-      <h2 class="title">充电桩运营管理后台</h2>
+      <h2 class="title">共享充电桩预约调度系统</h2>
       <el-form :model="loginForm" label-width="90px" @submit.prevent autocomplete="off">
         <input style="display: none" type="text" />
         <input style="display: none" type="password" />

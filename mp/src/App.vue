@@ -48,6 +48,7 @@ page {
 .tag-green { background: #e8f7f2; color: #0ea77b; }
 .tag-warn { background: #fdf6ec; color: #e6a23c; }
 .tag-info { background: #f2f3f5; color: #6b7280; }
+.tag-blue { background: #ecf5ff; color: #409eff; }
 
 /* ===== 列表行 / 明细 ===== */
 .row { display: flex; justify-content: space-between; align-items: center; padding: 22rpx 0; border-bottom: 1rpx solid #eceef2; }

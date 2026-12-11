@@ -17,7 +17,7 @@
           <view class="station-name">{{ s.name }}</view>
           <text class="tag" :class="s.type === '快充' ? 'tag-red' : 'tag-green'">{{ s.type }}</text>
         </view>
-        <view class="station-meta">空闲 {{ s.freePiles }}/{{ s.totalPiles }} 桩 · ￥{{ s.price }}/度</view>
+        <view class="station-meta">空闲 {{ s.freePiles }}/{{ s.totalPiles }} 桩<text v-if="s.reservedPiles" class="reserved-text"> · 已预约 {{ s.reservedPiles }}</text> · ￥{{ s.price }}/度</view>
         <view class="station-addr">{{ s.address }}</view>
         <view class="station-ops">
           <button class="btn-plain btn-sm" @click="goReserve(s.id)">查看桩位</button>
@@ -31,6 +31,7 @@
 
 <script setup>
 import { ref, computed, onMounted } from 'vue'
+import { onShow } from '@dcloudio/uni-app'
 import { stationApi } from '../../api'
 
 const keyword = ref('')
@@ -78,6 +79,7 @@ const pick = (id) => {
 const goReserve = (id) => uni.navigateTo({ url: `/pages/reserve/index?stationId=${id}` })
 
 onMounted(reload)
+onShow(() => { reload() })
 </script>
 
 <style scoped>
@@ -92,6 +94,7 @@ onMounted(reload)
 .station-head { display: flex; justify-content: space-between; align-items: center; }
 .station-name { font-size: 28rpx; font-weight: 600; color: #111827; }
 .station-meta { font-size: 24rpx; color: #6b7280; margin: 12rpx 0; }
+.reserved-text { color: #409eff; }
 .station-addr { font-size: 22rpx; color: #9ca3af; margin-bottom: 16rpx; }
 .station-ops { display: flex; justify-content: flex-end; gap: 16rpx; }
 </style>

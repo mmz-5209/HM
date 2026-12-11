@@ -5,6 +5,7 @@ from models.order import Order
 from models.station import Station
 from models.pile import Pile
 from datetime import datetime, date, timedelta
+from services import pile_service
 
 # 路由统一挂在 /stats 前缀下，前端请求 /stats/dashboard 等
 router = APIRouter(prefix="/stats", tags=["数据统计"])
@@ -33,10 +34,12 @@ def dashboard_stats(db: Session = Depends(get_db)):
     fast_pile = db.query(Pile).filter(Pile.pile_type == "快充").count()
     slow_pile = total_pile - fast_pile
 
-    # 枪状态：0空闲 1充电中 2故障 3离线
+    # 枪状态：0空闲 1充电中 2故障 3离线 4已预约
+    pile_service.sync_pile_statuses(db)
     free_pile = db.query(Pile).filter(Pile.status == 0).count()
     charging_pile = db.query(Pile).filter(Pile.status == 1).count()
     fault_pile = db.query(Pile).filter(Pile.status == 2).count()
+    reserved_pile = db.query(Pile).filter(Pile.status == 4).count()
 
     # 今日运营
     today_orders = db.query(Order).filter(Order.create_time >= today_start).all()
@@ -51,7 +54,10 @@ def dashboard_stats(db: Session = Depends(get_db)):
         "data": {
             "station": {"total": total_station, "running": running_station, "stop": stop_station},
             "pile": {"total": total_pile, "fast": fast_pile, "slow": slow_pile},
-            "gunStatus": {"free": free_pile, "charging": charging_pile, "fault": fault_pile},
+            "gunStatus": {
+                "free": free_pile, "charging": charging_pile,
+                "fault": fault_pile, "reserved": reserved_pile,
+            },
             "today": {"order": len(today_orders), "kwh": today_kwh, "income": today_income},
         },
     }

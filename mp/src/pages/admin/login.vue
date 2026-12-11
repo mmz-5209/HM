@@ -2,7 +2,7 @@
   <view class="login-page">
     <view class="brand">
       <view class="brand-title">管理后台</view>
-      <view class="brand-sub">充电桩预约调度 · 运营管理端</view>
+      <view class="brand-sub">共享充电桩预约调度系统 · 运营管理端</view>
     </view>
     <view class="card">
       <view class="field">

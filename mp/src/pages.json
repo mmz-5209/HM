@@ -115,7 +115,7 @@
   ],
   "globalStyle": {
     "navigationBarTextStyle": "white",
-    "navigationBarTitleText": "充电桩预约调度",
+    "navigationBarTitleText": "共享充电桩预约调度系统",
     "navigationBarBackgroundColor": "#0ea77b",
     "backgroundColor": "#f5f7fa"
   },

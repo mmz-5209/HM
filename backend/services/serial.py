@@ -3,7 +3,7 @@ from datetime import datetime
 
 ORDER_STATUS_TO_INT = {"pending": 0, "charging": 1, "done": 2, "cancel": 3}
 ORDER_STATUS_TEXT = {0: "待核销", 1: "充电中", 2: "已完成", 3: "已取消"}
-PILE_STATUS_TEXT = {0: "空闲", 1: "充电中", 2: "故障", 3: "离线"}
+PILE_STATUS_TEXT = {0: "空闲", 1: "充电中", 2: "故障", 3: "离线", 4: "已预约"}
 
 
 def fmt_dt(dt):
@@ -51,11 +51,13 @@ def serialize_order(order, pile=None, station=None, user=None):
     }
 
 
-def serialize_station(station, piles=None):
-    """站点卡片：把桩位聚合成前端要的总数、空闲数、桩型、单价"""
+def serialize_station(station, piles=None, reserved_ids=None):
+    """站点卡片：把桩位聚合成前端要的总数、空闲数、已预约数、桩型、单价"""
     piles = piles or []
+    reserved_ids = reserved_ids or set()
     total = len(piles)
-    free = len([p for p in piles if p.status == 0])
+    free = len([p for p in piles if p.status == 0 and p.id not in reserved_ids])
+    reserved = len([p for p in piles if p.status == 4 or p.id in reserved_ids])
     # 站点主桩型：有快充就按快充展示
     types = [p.pile_type for p in piles if p.pile_type]
     main_type = "快充" if "快充" in types else (types[0] if types else "快充")
@@ -74,11 +76,13 @@ def serialize_station(station, piles=None):
         "power": power,
         "totalPiles": total,
         "freePiles": free,
+        "reservedPiles": reserved,
         "freeRate": round(free / total * 100) if total else 0,
     }
 
 
-def serialize_pile(pile):
+def serialize_pile(pile, status=None):
+    status = pile.status if status is None else status
     return {
         "id": pile.id,
         "stationId": pile.station_id,
@@ -86,8 +90,9 @@ def serialize_pile(pile):
         "pileType": pile.pile_type,
         "power": pile.power,
         "price": pile.price,
-        "status": pile.status,
-        "statusText": PILE_STATUS_TEXT.get(pile.status, "空闲"),
+        "status": status,
+        "statusText": PILE_STATUS_TEXT.get(status, "空闲"),
+        "reservable": status == 0,
     }
 
 

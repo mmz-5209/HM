@@ -26,7 +26,7 @@
         </view>
       </view>
       <view class="station-meta">
-        <text>空闲 {{ s.freePiles }}/{{ s.totalPiles }} 桩</text>
+        <text>空闲 {{ s.freePiles }}/{{ s.totalPiles }} 桩<text v-if="s.reservedPiles" class="reserved-text"> · 已预约 {{ s.reservedPiles }}</text></text>
         <text class="price">￥{{ s.price }}/度</text>
       </view>
       <view class="station-addr">{{ s.address }}</view>
@@ -41,7 +41,8 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { onShow, onHide } from '@dcloudio/uni-app'
 import { stationApi, favoriteApi } from '../../api'
 
 const keyword = ref('')
@@ -90,7 +91,20 @@ const toggleFav = async (s) => {
 const goReserve = (id) => uni.navigateTo({ url: `/pages/reserve/index?stationId=${id}` })
 const goPiles = (id) => uni.navigateTo({ url: `/pages/reserve/index?stationId=${id}&showPiles=1` })
 
+let refreshTimer = null
 onMounted(() => { reload(); loadFav() })
+onShow(() => {
+  reload()
+  loadFav()
+  stopRefresh()
+  refreshTimer = setInterval(reload, 15000)
+})
+onHide(stopRefresh)
+onUnmounted(stopRefresh)
+function stopRefresh() {
+  if (refreshTimer) clearInterval(refreshTimer)
+  refreshTimer = null
+}
 </script>
 
 <style scoped>
@@ -110,6 +124,7 @@ onMounted(() => { reload(); loadFav() })
 .fav-off { color: #cbd2d9; }
 .station-meta { display: flex; justify-content: space-between; margin: 16rpx 0; font-size: 26rpx; color: #6b7280; }
 .station-meta .price { color: #f56c6c; font-weight: 600; }
+.reserved-text { color: #409eff; }
 .station-addr { font-size: 24rpx; color: #9ca3af; margin-bottom: 20rpx; }
 .station-ops { display: flex; justify-content: flex-end; gap: 16rpx; }
 </style>

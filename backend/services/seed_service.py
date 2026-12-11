@@ -33,6 +33,7 @@ def ensure_columns(engine):
     add_column("rule_config", "refund_enable", "`refund_enable` INT DEFAULT 1")
     add_column("chat_sessions", "rating", "`rating` INT NULL")
     add_column("chat_sessions", "rating_comment", "`rating_comment` VARCHAR(255) NULL")
+    add_column("user_notices", "type", "`type` VARCHAR(20) DEFAULT 'system'")
 
 
 def seed(db: Session):
@@ -112,7 +113,7 @@ def seed(db: Session):
     # 系统设置
     if not db.query(SystemConfig).first():
         for k, v in {
-            "systemName": "共享充电桩预约系统",
+            "systemName": "共享充电桩预约调度系统",
             "servicePhone": "400-123-4567",
             "defaultPrice": "1.2",
             "timeoutMinute": "30",
@@ -123,6 +124,18 @@ def seed(db: Session):
         }.items():
             db.add(SystemConfig(key=k, value=v))
         db.commit()
+    else:
+        # 老库里的旧名称升级为当前系统名
+        legacy_names = {"充电桩系统", "共享充电桩系统", "共享充电桩预约系统",
+                        "充电桩预约系统", "充电桩预约调度系统"}
+        name_row = db.query(SystemConfig).filter(SystemConfig.key == "systemName").first()
+        if name_row and name_row.value in legacy_names:
+            name_row.value = "共享充电桩预约调度系统"
+            db.commit()
+
+    # 已有订单但桩位状态还是旧值时，启动时对齐一次
+    from services import pile_service
+    pile_service.sync_pile_statuses(db)
 
     # 体验账号：手机号登录用，直接给余额和积分。
     # 不存在就建一个，已存在但余额为 0 也补上，保证首页数据卡片不是一片空白。
