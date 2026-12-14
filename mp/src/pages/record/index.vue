@@ -1,5 +1,7 @@
 <template>
-  <view class="page-pad">
+  <view>
+    <NavBar title="充电记录" />
+    <view class="page-pad">
     <view class="summary">
       <view class="sum-card">
         <view class="sum-label">充电次数</view>
@@ -24,11 +26,14 @@
       <view class="rec-sub">预约时间 {{ r.expectArriveTime }}</view>
     </view>
     <view v-if="records.length === 0" class="empty">还没有已完成的充电记录</view>
+    </view>
   </view>
+  <SupportFab />
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed } from 'vue'
+import { onShow } from '@dcloudio/uni-app'
 import { orderApi } from '../../api'
 
 const records = ref([])
@@ -51,7 +56,7 @@ const load = async () => {
     if (res.code === 200) records.value = res.data || []
   } catch (e) { /* 静默 */ }
 }
-onMounted(load)
+onShow(load)
 </script>
 
 <style scoped>

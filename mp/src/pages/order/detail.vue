@@ -1,5 +1,7 @@
 <template>
-  <view class="page-pad">
+  <view>
+    <NavBar title="订单详情" />
+    <view class="page-pad">
     <!-- 状态条 -->
     <view class="card status-panel">
       <view class="status-row">
@@ -18,7 +20,7 @@
       <view class="row"><text class="row-label">充电站</text><text class="row-value">{{ order.stationName }}</text></view>
       <view class="row"><text class="row-label">桩位编号</text><text class="row-value">{{ order.pileNo }}</text></view>
       <view class="row"><text class="row-label">桩型</text><text class="row-value">{{ order.pileType }}</text></view>
-      <view class="row"><text class="row-label">预约时长</text><text class="row-value">{{ order.durationHours ?? '-' }} 小时</text></view>
+      <view class="row"><text class="row-label">预约时长</text><text class="row-value">{{ order.durationHours || '-' }} 小时</text></view>
       <view class="row"><text class="row-label">预约到达</text><text class="row-value">{{ order.expectArriveTime }}</text></view>
       <view class="row"><text class="row-label">预计离场</text><text class="row-value">{{ order.expectLeaveTime }}</text></view>
       <view class="row"><text class="row-label">实际到达</text><text class="row-value">{{ order.actualArriveTime || '未到达' }}</text></view>
@@ -53,12 +55,14 @@
         </view>
       </view>
     </view>
+    </view>
   </view>
+  <SupportFab />
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
-import { onLoad } from '@dcloudio/uni-app'
+import { ref } from 'vue'
+import { onLoad, onShow } from '@dcloudio/uni-app'
 import { orderApi } from '../../api'
 
 const orderId = ref(null)
@@ -124,7 +128,7 @@ const cancel = () => {
 }
 
 onLoad((opts) => { orderId.value = opts.id })
-onMounted(loadDetail)
+onShow(loadDetail)
 </script>
 
 <style scoped>

@@ -1,9 +1,10 @@
 <template>
-  <view class="page-pad">
+  <view>
+    <NavBar title="我的预约" :showBack="false" />
+    <view class="page-pad">
     <!-- 顶部工具 -->
     <view class="tools">
-      <button class="btn-plain btn-sm" @click="openRecommend">🤖 AI 推荐</button>
-      <button class="btn-primary btn-sm" @click="goStation">新建预约</button>
+      <button class="btn-primary btn-sm" @click="goNewReserve">新建预约</button>
     </view>
 
     <!-- 状态筛选 -->
@@ -35,42 +36,15 @@
     </view>
     <view v-if="filtered.length === 0" class="empty">暂无订单记录</view>
 
-    <!-- AI 推荐弹层 -->
-    <view v-if="aiShow" class="overlay" @click="aiShow = false">
-      <view class="ai-panel" @click.stop>
-        <view class="ai-title">🤖 AI 智能推荐充电桩</view>
-        <view class="ai-filter">
-          <text class="filter-label">预计时长</text>
-          <view class="chip-row">
-            <view v-for="h in [1, 2, 3, 4, 5, 6]" :key="h" class="chip" :class="{ active: hours === h }"
-              @click="hours = h">{{ h }}h</view>
-          </view>
-          <button class="btn-primary btn-sm" :loading="aiLoading" @click="runRecommend">智能排序</button>
-        </view>
-        <scroll-view scroll-y class="ai-list">
-          <view v-for="(r, i) in recommendList" :key="r.id" class="rec-item">
-            <view class="rec-rank" :class="rankClass(i)">{{ i + 1 }}</view>
-            <view class="rec-main">
-              <view class="rec-name">{{ r.name }}</view>
-              <view class="rec-meta">距离 {{ r.dist }}km · ￥{{ r.price }}/度 · {{ r.power }}kW</view>
-              <view class="rec-reason">{{ r.reason }}</view>
-            </view>
-            <view class="rec-side">
-              <view class="rec-score">{{ r.total }}</view>
-              <button class="btn-primary btn-sm" :disabled="r.freePiles === 0" @click="choose(r)">选择</button>
-            </view>
-          </view>
-          <view v-if="recommendList.length === 0" class="empty">暂无可推荐站点</view>
-        </scroll-view>
-        <view class="ai-note">* 基于距离、价格、功率、空闲桩位加权综合评分</view>
-      </view>
     </view>
   </view>
+  <SupportFab />
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
-import { orderApi, stationApi } from '../../api'
+import { ref, computed } from 'vue'
+import { onShow } from '@dcloudio/uni-app'
+import { orderApi } from '../../api'
 
 const tabs = [
   { key: 'all', label: '全部' },
@@ -93,7 +67,7 @@ const loadOrders = async () => {
 }
 
 const goDetail = (id) => uni.navigateTo({ url: `/pages/order/detail?id=${id}` })
-const goStation = () => uni.switchTab({ url: '/pages/station/list' })
+const goNewReserve = () => uni.navigateTo({ url: '/pages/reserve/new' })
 
 const cancelOrder = (row) => {
   uni.showModal({
@@ -118,72 +92,7 @@ const stopOrder = (row) => {
   })
 }
 
-// ===== AI 推荐 =====
-const aiShow = ref(false)
-const aiLoading = ref(false)
-const stations = ref([])
-const recommendList = ref([])
-const hours = ref(2)
-const curPos = ref({ lng: 106.5516, lat: 29.5630 })
-
-const clamp = (v, min = 0, max = 100) => Math.min(max, Math.max(min, v))
-function haversine(lng1, lat1, lng2, lat2) {
-  if (lng1 == null || lat1 == null || lng2 == null || lat2 == null) return 999
-  const R = 6371, toR = d => d * Math.PI / 180
-  const dLat = toR(lat2 - lat1), dLng = toR(lng2 - lng1)
-  const a = Math.sin(dLat / 2) ** 2 + Math.cos(toR(lat1)) * Math.cos(toR(lat2)) * Math.sin(dLng / 2) ** 2
-  return 2 * R * Math.asin(Math.sqrt(a))
-}
-function distScoreOf(d) {
-  if (d <= 3) return 100
-  if (d <= 10) return 100 - (d - 3) / 7 * 40
-  return clamp(100 - (d - 10) / 20 * 80, 20, 100)
-}
-function buildReason(s, priceScore) {
-  const parts = []
-  if (priceScore >= 80) parts.push(`价格优惠￥${s.price}/度`)
-  parts.push(`${s.type}${s.power}kW`)
-  if ((s.freeRate || 0) >= 80) parts.push('空闲充足')
-  return parts.slice(0, 2).join(' · ')
-}
-async function loadStations() {
-  if (stations.value.length) return
-  const res = await stationApi.list('')
-  if (res.code === 200) stations.value = res.data || []
-}
-function computeRecommend() {
-  const list = stations.value.map(s => {
-    const dist = haversine(curPos.value.lng, curPos.value.lat, s.lng, s.lat)
-    const distScore = Math.round(distScoreOf(dist))
-    const priceScore = Math.round(clamp((1.5 - (s.price || 1.2)) / 0.5 * 100))
-    const powerScore = Math.round(clamp(((s.power || 0) - 7) / (120 - 7) * 100))
-    const freeScore = s.freeRate || 0
-    const total = (distScore * 0.35 + priceScore * 0.25 + powerScore * 0.25 + freeScore * 0.15).toFixed(1)
-    return { ...s, dist: dist.toFixed(1), distScore, priceScore, powerScore, total, reason: buildReason(s, priceScore) }
-  })
-  list.sort((a, b) => b.total - a.total)
-  recommendList.value = list
-}
-async function runRecommend() {
-  aiLoading.value = true
-  try {
-    await loadStations()
-    await new Promise(r => setTimeout(r, 400))
-    computeRecommend()
-  } finally { aiLoading.value = false }
-}
-function openRecommend() {
-  aiShow.value = true
-  uni.getLocation({ type: 'gcj02', success: p => { curPos.value = { lng: p.longitude, lat: p.latitude } } })
-  runRecommend()
-}
-function rankClass(i) { return ['rank-1', 'rank-2', 'rank-3'][i] || 'rank-n' }
-function choose(row) {
-  aiShow.value = false
-  uni.navigateTo({ url: `/pages/reserve/index?stationId=${row.id}&hours=${hours.value}` })
-}
-
-onMounted(loadOrders)
+onShow(loadOrders)
 </script>
 
 <style scoped>
@@ -200,27 +109,4 @@ onMounted(loadOrders)
 .order-foot { display: flex; justify-content: space-between; align-items: center; }
 .money { font-size: 26rpx; color: #f56c6c; font-weight: 600; }
 .ops { display: flex; gap: 12rpx; }
-
-.overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.45); z-index: 100; display: flex; align-items: flex-end; }
-.ai-panel { width: 100%; height: 78vh; background: #fff; border-radius: 28rpx 28rpx 0 0; padding: 32rpx; display: flex; flex-direction: column; }
-.ai-title { font-size: 30rpx; font-weight: 700; margin-bottom: 24rpx; }
-.ai-filter { display: flex; align-items: center; gap: 16rpx; background: #f7f9fc; border-radius: 16rpx; padding: 20rpx; margin-bottom: 20rpx; flex-wrap: wrap; }
-.filter-label { font-size: 24rpx; color: #6b7280; }
-.chip-row { display: flex; flex-wrap: wrap; gap: 12rpx; flex: 1; }
-.chip { padding: 8rpx 20rpx; background: #fff; border-radius: 10rpx; font-size: 22rpx; color: #6b7280; }
-.chip.active { background: #0ea77b; color: #fff; }
-.ai-list { flex: 1; }
-.rec-item { display: flex; gap: 20rpx; padding: 24rpx 0; border-bottom: 1rpx solid #eceef2; }
-.rec-rank { width: 48rpx; height: 48rpx; border-radius: 12rpx; display: flex; align-items: center; justify-content: center; font-size: 24rpx; font-weight: 700; }
-.rank-1 { background: #fde2e2; color: #f56c6c; }
-.rank-2 { background: #eef1f6; color: #606266; }
-.rank-3 { background: #e8f7f2; color: #0ea77b; }
-.rank-n { background: #f2f3f5; color: #909399; }
-.rec-main { flex: 1; }
-.rec-name { font-size: 28rpx; font-weight: 600; color: #111827; }
-.rec-meta { font-size: 22rpx; color: #9ca3af; margin: 6rpx 0; }
-.rec-reason { font-size: 22rpx; color: #529b2e; }
-.rec-side { text-align: right; }
-.rec-score { font-size: 30rpx; font-weight: 700; color: #67c23a; margin-bottom: 12rpx; }
-.ai-note { font-size: 22rpx; color: #9ca3af; margin-top: 16rpx; }
 </style>

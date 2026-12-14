@@ -44,7 +44,7 @@
               <el-select v-model="form.pileId" placeholder="不选则由系统自动分配空闲桩" clearable style="width: 100%">
                 <el-option v-for="p in availablePiles" :key="p.id"
                   :label="`${p.deviceNo} · ${p.pileType} · ${p.power}kW · ￥${p.price}/度`"
-                  :value="p.id" :disabled="p.status !== 0" />
+                  :value="p.id" :disabled="!p.reservable" />
               </el-select>
             </el-form-item>
           </el-form>
@@ -60,7 +60,7 @@
               <div class="chip-status">{{ p.statusText }}</div>
             </div>
           </div>
-          <div class="pile-legend">蓝色「已预约」表示已被其他用户预约，暂不可选；状态会每 15 秒自动刷新。</div>
+          <div class="pile-legend">蓝色「已预约」表示该时段已被其他用户占用，换个时段即可重新预约；状态会每 15 秒自动刷新。</div>
         </el-card>
       </el-col>
 
@@ -96,7 +96,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { ArrowLeft } from '@element-plus/icons-vue'
@@ -104,10 +104,11 @@ import { stationApi, userApi, orderApi } from '../../api'
 
 const route = useRoute()
 const router = useRouter()
-// 仅从首页/站点列表（带来源标记）进入时显示返回按钮；侧边栏直接进入不显示
-const showBack = computed(() => ['home', 'station', 'orders'].includes(route.query.from))
+// 始终显示返回按钮，任何入口进入预约页都能返回
+const showBack = computed(() => true)
 const goBack = () => {
   if (route.query.from === 'orders') return router.push('/record')
+  if (route.query.from === 'home') return router.push('/home')
   if (window.history.length > 1) router.back()
   else router.push('/station')
 }
@@ -137,25 +138,35 @@ const estimateFee = computed(() =>
 
 const disabledDate = (d) => d.getTime() < Date.now() - 86400000
 
-// 其他用户下单后，当前页面的桩位状态也要跟着变
+// 按当前所选时段拉取桩位冲突状态；其他用户下单后，页面状态也要跟着变
 let refreshTimer
-const refreshPiles = async () => {
-  const res = await stationApi.detail(route.params.stationId)
+const fetchPiles = async () => {
+  const res = await stationApi.detail(route.params.stationId, {
+    expectArrive: form.value.expectArrive || undefined,
+    durationHours: form.value.durationHours
+  })
   if (res.code !== 200) return
   station.value = res.data
   piles.value = res.data.piles || []
   if (form.value.pileId) {
     const picked = piles.value.find(p => p.id === form.value.pileId)
-    if (!picked || picked.status !== 0) {
+    if (!picked || !picked.reservable) {
       form.value.pileId = null
-      ElMessage.warning('你选择的桩位刚刚被其他用户预约，已取消选择，请重新选择')
+      ElMessage.warning('你选择的桩位在该时段已被占用，已取消选择，请重新选择')
     }
   }
 }
 
+const refreshPiles = async () => { await fetchPiles() }
+
+// 到达时间 / 时长一变，按新时段重新判断哪些桩可约
+watch(() => [form.value.expectArrive, form.value.durationHours], () => {
+  if (form.value.expectArrive) fetchPiles()
+})
+
 const pickPile = (p) => {
-  if (p.status !== 0) {
-    ElMessage.warning(`${p.deviceNo} 当前${p.statusText}，不可预约`)
+  if (!p.reservable) {
+    ElMessage.warning(`${p.deviceNo} 当前${p.statusText}，该时段不可预约`)
     return
   }
   form.value.pileId = p.id
@@ -165,22 +176,19 @@ const pickPile = (p) => {
 const loadData = async () => {
   loading.value = true
   try {
-    const [sRes, uRes] = await Promise.all([
-      stationApi.detail(route.params.stationId),
-      userApi.info()
-    ])
+    const uRes = await userApi.info()
+    if (uRes.code === 200) user.value = uRes.data
+    const sRes = await stationApi.detail(route.params.stationId)
     if (sRes.code === 200) {
       station.value = sRes.data
-      piles.value = sRes.data.piles || []
       form.value.portType = sRes.data.type || '快充'
     }
-    if (uRes.code === 200) user.value = uRes.data
     // 从 AI 推荐带入的预计充电时长
     if (route.query.hours) {
       const h = Number(route.query.hours)
       if (h >= 1 && h <= 6) form.value.durationHours = h
     }
-    // 默认 30 分钟后到站
+    // 默认 30 分钟后到站；赋值后 watch 会按该时段拉取可约桩位
     const t = new Date(Date.now() + 30 * 60000)
     const pad = (n) => String(n).padStart(2, '0')
     form.value.expectArrive = `${t.getFullYear()}-${pad(t.getMonth() + 1)}-${pad(t.getDate())}T${pad(t.getHours())}:${pad(t.getMinutes())}:00`

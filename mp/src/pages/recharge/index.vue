@@ -1,5 +1,7 @@
 <template>
-  <view class="page-pad">
+  <view>
+    <NavBar title="充值记录" />
+    <view class="page-pad">
     <view class="summary">
       <view class="sum-card">
         <view class="sum-label">当前余额</view>
@@ -49,11 +51,14 @@
       </view>
       <view v-if="records.length === 0" class="empty">还没有充值记录</view>
     </view>
+    </view>
   </view>
+  <SupportFab />
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref } from 'vue'
+import { onShow } from '@dcloudio/uni-app'
 import { userApi } from '../../api'
 
 const balance = ref('0.00')
@@ -89,7 +94,7 @@ const doRecharge = async () => {
   } finally { recharging.value = false }
 }
 
-onMounted(load)
+onShow(load)
 </script>
 
 <style scoped>

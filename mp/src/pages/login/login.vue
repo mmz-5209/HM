@@ -75,10 +75,13 @@ const sendCode = async () => {
 }
 
 const afterLogin = (data) => {
+  uni.removeStorageSync('adminToken')
+  uni.removeStorageSync('adminName')
   setUserPhone(data.phone)
   uni.setStorageSync('userName', data.user.nickname || data.user.username || '充电用户')
-  uni.showToast({ title: '登录成功', icon: 'success' })
+  // 先跳转，toast 用短时长，避免停留感
   uni.switchTab({ url: '/pages/home/home' })
+  uni.showToast({ title: '登录成功', icon: 'success', duration: 800 })
 }
 
 const loginByAccount = async () => {

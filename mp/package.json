@@ -3,8 +3,8 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
-    "dev:mp-weixin": "uni -p mp-weixin",
-    "build:mp-weixin": "uni build -p mp-weixin",
+    "dev:mp-weixin": "uni -p mp-weixin --outDir dist/build/mp-weixin",
+    "build:mp-weixin": "uni build -p mp-weixin --outDir dist/build/mp-weixin",
     "dev:h5": "uni",
     "build:h5": "uni build"
   },

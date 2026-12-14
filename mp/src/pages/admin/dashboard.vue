@@ -1,28 +1,33 @@
 <template>
-  <view class="page-pad">
+  <view>
+    <NavBar title="管理看板" />
+    <view class="page-pad">
     <!-- 顶部 -->
     <view class="dash-head">
       <view>
         <view class="hello">管理看板</view>
         <view class="sub">欢迎回来，{{ adminName }}</view>
       </view>
-      <button class="btn-plain btn-sm" @click="logout">退出</button>
+      <view class="head-ops">
+        <button class="btn-plain btn-sm" @click="goApiConfig">接口地址</button>
+        <button class="btn-plain btn-sm" @click="logout">退出</button>
+      </view>
     </view>
 
     <!-- 统计卡 -->
     <view class="stat-grid">
       <view class="stat-card">
         <view class="stat-label">注册用户</view>
-        <view class="stat-value">{{ d.userCount ?? 0 }}</view>
+        <view class="stat-value">{{ d.userCount || 0 }}</view>
       </view>
       <view class="stat-card">
         <view class="stat-label">在线桩位</view>
-        <view class="stat-value">{{ d.onlinePile ?? 0 }}/{{ d.totalPile ?? 0 }}</view>
-        <view class="stat-foot">在线率 {{ d.onlineRate ?? 0 }}%</view>
+        <view class="stat-value">{{ d.onlinePile || 0 }}/{{ d.totalPile || 0 }}</view>
+        <view class="stat-foot">在线率 {{ d.onlineRate || 0 }}%</view>
       </view>
       <view class="stat-card">
         <view class="stat-label">今日订单</view>
-        <view class="stat-value">{{ d.todayOrder ?? 0 }}</view>
+        <view class="stat-value">{{ d.todayOrder || 0 }}</view>
       </view>
       <view class="stat-card">
         <view class="stat-label">今日收入</view>
@@ -83,11 +88,13 @@
       </view>
       <view v-if="pendingFaults.length === 0" class="empty">暂无待处理工单</view>
     </view>
+    </view>
   </view>
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed } from 'vue'
+import { onShow } from '@dcloudio/uni-app'
 import { adminApi } from '../../api'
 
 const d = ref({})
@@ -113,6 +120,7 @@ const load = async () => {
 }
 
 const go = (url) => uni.navigateTo({ url })
+const goApiConfig = () => uni.navigateTo({ url: '/pages/settings/api' })
 const logout = () => {
   uni.showModal({
     title: '退出后台', content: '确认退出管理员登录？', confirmText: '退出', confirmColor: '#f56c6c',
@@ -125,7 +133,7 @@ const logout = () => {
   })
 }
 
-onMounted(() => {
+onShow(() => {
   if (!uni.getStorageSync('adminToken')) return uni.reLaunch({ url: '/pages/admin/login' })
   load()
 })
@@ -133,6 +141,7 @@ onMounted(() => {
 
 <style scoped>
 .dash-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24rpx; }
+.head-ops { display: flex; gap: 12rpx; }
 .hello { font-size: 36rpx; font-weight: 700; color: #111827; }
 .sub { font-size: 24rpx; color: #6b7280; margin-top: 8rpx; }
 .stat-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16rpx; margin-bottom: 24rpx; }

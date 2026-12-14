@@ -1,5 +1,7 @@
 <template>
-  <view class="page-pad">
+  <view>
+    <NavBar title="工单管理" />
+    <view class="page-pad">
     <scroll-view scroll-x class="tabs">
       <view v-for="t in tabs" :key="t.key" class="tab" :class="{ active: status === t.key }" @click="status = t.key; load()">
         {{ t.label }}
@@ -24,12 +26,14 @@
       </view>
     </view>
     <view v-if="list.length === 0" class="empty">暂无工单</view>
+    </view>
   </view>
 </template>
 
 <script setup>
 import { ref, onMounted } from 'vue'
 import { adminApi } from '../../api'
+import { apiUrl } from '../../config'
 
 const tabs = [
   { key: 'all', label: '全部' }, { key: 'pending', label: '待处理' },
@@ -39,7 +43,7 @@ const status = ref('all')
 const list = ref([])
 
 const statusTag = (s) => s === 'done' ? 'tag-green' : s === 'processing' ? 'tag-warn' : 'tag-info'
-const imgUrl = (u) => (u && u.startsWith('http') ? u : 'http://127.0.0.1:8000' + u)
+const imgUrl = (u) => (u && u.startsWith('http') ? u : apiUrl(u))
 
 const load = async () => {
   try {

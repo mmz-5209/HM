@@ -154,10 +154,16 @@ const toggleFavorite = async (s) => {
 }
 
 const openDetail = async (s) => {
-  const res = await stationApi.detail(s.id)
-  if (res.code === 200) {
-    current.value = res.data
-    detailDialog.value = true
+  try {
+    const res = await stationApi.detail(s.id)
+    if (res.code === 200) {
+      current.value = res.data
+      detailDialog.value = true
+    } else {
+      ElMessage.error(res.msg || '桩位加载失败')
+    }
+  } catch (e) {
+    ElMessage.error('桩位加载失败，请稍后再试')
   }
 }
 

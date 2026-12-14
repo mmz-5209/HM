@@ -4,7 +4,7 @@
     <view class="card">
       <view class="station-name">{{ station.name || '选择站点' }}</view>
       <view class="station-addr">{{ station.address }}</view>
-      <view class="station-meta">开放 {{ station.openTime || '24 小时' }} · 空闲 {{ station.freePiles }}/{{ station.totalPiles }} 桩<text v-if="station.reservedPiles" class="reserved-text"> · 已预约 {{ station.reservedPiles }}</text> · ￥{{ station.price }}/度</view>
+      <view class="station-meta">开放 {{ station.openTime || '24 小时' }} · 空闲 {{ station.freePiles }}/{{ station.totalPiles }} 桩 · ￥{{ station.price }}/度</view>
     </view>
 
     <!-- 预约时段 -->
@@ -27,26 +27,24 @@
       <view class="label">充电时长</view>
       <view class="chip-row">
         <view v-for="h in [1, 2, 3, 4]" :key="h" class="chip" :class="{ active: form.durationHours === h }"
-          @click="form.durationHours = h">{{ h }} 小时</view>
+          @click="changeHours(h)">{{ h }} 小时</view>
       </view>
 
       <view class="label">桩型</view>
       <view class="chip-row">
         <view v-for="t in ['快充', '慢充']" :key="t" class="chip" :class="{ active: form.portType === t }"
-          @click="form.portType = t">{{ t }}</view>
+          @click="changePort(t)">{{ t }}</view>
       </view>
 
       <view class="label" style="margin-top:24rpx">指定桩位（可选）</view>
       <view class="pile-grid">
         <view v-for="p in piles" :key="p.id" class="pile-chip"
-          :class="{ busy: p.status === 1, reserved: p.status === 4,
-            fault: p.status === 2 || p.status === 3, active: form.pileId === p.id }"
+          :class="{ busy: p.status === 1, reserved: p.status === 4, fault: p.status === 2 || p.status === 3, active: form.pileId === p.id }"
           @click="pickPile(p)">
           <view class="chip-no">{{ p.deviceNo }}</view>
           <view class="chip-status">{{ p.statusText }}</view>
         </view>
       </view>
-      <view class="pile-tip">蓝色「已预约」= 已被其他用户预约，暂不可选；状态自动刷新。</view>
     </view>
 
     <!-- 费用预结算 -->
@@ -65,12 +63,11 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onUnmounted } from 'vue'
-import { onLoad, onShow, onHide } from '@dcloudio/uni-app'
+import { ref, computed, onMounted } from 'vue'
+import { onLoad } from '@dcloudio/uni-app'
 import { stationApi, userApi, orderApi } from '../../api'
 
 const stationId = ref(null)
-const loaded = ref(false)
 const station = ref({})
 const piles = ref([])
 const user = ref({})
@@ -84,41 +81,36 @@ const estimatePower = computed(() => pickedPile.value ? pickedPile.value.power :
 const estimateKwh = computed(() => (estimatePower.value * form.value.durationHours).toFixed(1))
 const estimateFee = computed(() => (estimatePower.value * form.value.durationHours * (station.value.price || 0)).toFixed(2))
 
-const onDate = (e) => (form.value.arriveDate = e.detail.value)
-const onTime = (e) => (form.value.arriveTime = e.detail.value)
+const buildExpectArrive = () => `${form.value.arriveDate}T${form.value.arriveTime}:00`
 
-const pickPile = (p) => {
-  if (p.status !== 0) return uni.showToast({ title: `${p.deviceNo} 当前${p.statusText}，不可预约`, icon: 'none' })
-  form.value.pileId = p.id
-  form.value.portType = p.pileType
-}
-
-// 回到本页或停留时自动刷新，其他用户的预约会立即体现为“已预约”
-let refreshTimer = null
-const refreshPiles = async () => {
-  if (!stationId.value) return
+// 按当前所选时段拉取可约桩位
+const fetchPiles = async () => {
+  if (!form.value.arriveDate || !form.value.arriveTime) return
   try {
-    const res = await stationApi.detail(stationId.value)
-    if (res.code !== 200) return
-    station.value = res.data
-    piles.value = res.data.piles || []
-    if (form.value.pileId) {
-      const picked = piles.value.find(p => p.id === form.value.pileId)
-      if (!picked || picked.status !== 0) {
-        form.value.pileId = null
-        uni.showToast({ title: '所选桩位刚刚被预约，请重新选择', icon: 'none' })
+    const res = await stationApi.detail(stationId.value, {
+      expectArrive: buildExpectArrive(),
+      durationHours: form.value.durationHours
+    })
+    if (res.code === 200) {
+      station.value = res.data
+      piles.value = res.data.piles || []
+      if (form.value.pileId) {
+        const picked = piles.value.find(p => p.id === form.value.pileId)
+        if (!picked || !picked.reservable) form.value.pileId = null
       }
     }
   } catch (e) { /* 静默 */ }
 }
 
-const startRefresh = () => {
-  stopRefresh()
-  refreshTimer = setInterval(refreshPiles, 15000)
-}
-const stopRefresh = () => {
-  if (refreshTimer) clearInterval(refreshTimer)
-  refreshTimer = null
+const onDate = (e) => { form.value.arriveDate = e.detail.value; fetchPiles() }
+const onTime = (e) => { form.value.arriveTime = e.detail.value; fetchPiles() }
+const changeHours = (h) => { form.value.durationHours = h; fetchPiles() }
+const changePort = (t) => { form.value.portType = t }
+
+const pickPile = (p) => {
+  if (!p.reservable) return uni.showToast({ title: `${p.deviceNo} 当前${p.statusText}，该时段不可预约`, icon: 'none' })
+  form.value.pileId = p.id
+  form.value.portType = p.pileType
 }
 
 const loadData = async () => {
@@ -126,7 +118,6 @@ const loadData = async () => {
     const sRes = await stationApi.detail(stationId.value)
     if (sRes.code === 200) {
       station.value = sRes.data
-      piles.value = sRes.data.piles || []
       form.value.portType = sRes.data.type || '快充'
     }
   } catch (e) { /* 静默 */ }
@@ -138,7 +129,7 @@ const loadData = async () => {
   const pad = (n) => String(n).padStart(2, '0')
   form.value.arriveDate = `${t.getFullYear()}-${pad(t.getMonth() + 1)}-${pad(t.getDate())}`
   form.value.arriveTime = `${pad(t.getHours())}:${pad(t.getMinutes())}`
-  loaded.value = true
+  await fetchPiles()
 }
 
 const submit = async () => {
@@ -171,12 +162,6 @@ onLoad((opts) => {
   }
 })
 onMounted(loadData)
-onShow(() => {
-  if (loaded.value) refreshPiles()
-  startRefresh()
-})
-onHide(stopRefresh)
-onUnmounted(stopRefresh)
 </script>
 
 <style scoped>
@@ -193,8 +178,6 @@ onUnmounted(stopRefresh)
 .pile-chip.reserved { background: #ecf5ff; border-color: #b6d8fb; }
 .pile-chip.reserved .chip-no, .pile-chip.reserved .chip-status { color: #409eff; }
 .pile-chip.fault { background: #fef0f0; border-color: #fbc4c4; }
-.pile-tip { font-size: 20rpx; color: #9ca3af; margin-top: 14rpx; line-height: 1.5; }
-.reserved-text { color: #409eff; }
 .chip-no { font-size: 24rpx; font-weight: 600; color: #111827; }
 .chip-status { font-size: 20rpx; color: #9ca3af; margin-top: 6rpx; }
 .station-name { font-size: 32rpx; font-weight: 700; color: #111827; }

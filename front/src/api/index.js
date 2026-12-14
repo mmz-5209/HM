@@ -33,7 +33,7 @@ export const userApi = {
 
 export const stationApi = {
   list: (keyword) => request.get('/station/list', { params: { keyword } }),
-  detail: (id) => request.get(`/station/${id}`),
+  detail: (id, params) => request.get(`/station/${id}`, { params }),
   piles: (id) => request.get(`/pile/list/${id}`)
 }
 

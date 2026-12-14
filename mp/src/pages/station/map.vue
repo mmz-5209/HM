@@ -6,6 +6,7 @@
       <view class="search-bar">
         <input class="search-input" v-model="keyword" placeholder="搜索附近充电站" placeholder-class="ph"
           confirm-type="search" @confirm="reload" />
+        <button class="locate-btn" @click="locate">定位</button>
       </view>
     </view>
 
@@ -30,7 +31,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
 import { stationApi } from '../../api'
 
@@ -78,7 +79,23 @@ const pick = (id) => {
 }
 const goReserve = (id) => uni.navigateTo({ url: `/pages/reserve/index?stationId=${id}` })
 
-onMounted(reload)
+const locate = () => {
+  uni.getLocation({
+    type: 'gcj02',
+    success: (p) => {
+      center.value = { lat: p.latitude, lng: p.longitude }
+      uni.setStorageSync('userLocation', { lat: p.latitude, lng: p.longitude })
+      uni.showToast({ title: '已定位到当前位置', icon: 'none' })
+    },
+    fail: () => uni.showToast({ title: '定位失败，请检查定位权限', icon: 'none' }),
+  })
+}
+
+onShow(() => {
+  const saved = uni.getStorageSync('userLocation')
+  if (saved && saved.lat && saved.lng) center.value = { lat: saved.lat, lng: saved.lng }
+  reload()
+})
 onShow(() => { reload() })
 </script>
 
@@ -88,6 +105,7 @@ onShow(() => { reload() })
 .map { width: 100%; height: 100%; }
 .search-bar { position: absolute; top: 24rpx; left: 24rpx; right: 24rpx; }
 .search-input { background: #fff; border-radius: 14rpx; padding: 20rpx 24rpx; font-size: 28rpx; }
+.locate-btn { background: #0ea77b; color: #fff; font-size: 24rpx; border-radius: 14rpx; margin: 0; padding: 0 20rpx; height: 64rpx; line-height: 64rpx; white-space: nowrap; }
 .station-panel { flex: 1; padding: 24rpx; box-sizing: border-box; }
 .station-card { padding: 28rpx; }
 .station-card.active { border: 2rpx solid #0ea77b; }

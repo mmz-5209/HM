@@ -1,7 +1,8 @@
 <template>
-  <view class="page-pad">
+  <view>
+    <NavBar title="站内通知" />
+    <view class="page-pad">
     <view class="bar">
-      <text class="bar-title">站内通知</text>
       <button class="btn-plain btn-sm" @click="readAll">全部已读</button>
     </view>
 
@@ -14,11 +15,14 @@
       <view class="notice-time">{{ n.createTime }}</view>
     </view>
     <view v-if="list.length === 0" class="empty">暂无通知</view>
+    </view>
   </view>
+  <SupportFab />
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref } from 'vue'
+import { onShow } from '@dcloudio/uni-app'
 import { userApi } from '../../api'
 
 const list = ref([])
@@ -41,7 +45,7 @@ const readAll = async () => {
   uni.showToast({ title: '已全部标记为已读', icon: 'none' })
 }
 
-onMounted(load)
+onShow(load)
 </script>
 
 <style scoped>

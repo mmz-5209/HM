@@ -1,5 +1,7 @@
 <template>
-  <view class="page-pad">
+  <view>
+    <NavBar title="规则配置" />
+    <view class="page-pad">
     <view class="card">
       <view class="card-title">预约与到店规则</view>
       <view class="field">
@@ -32,6 +34,7 @@
       </view>
     </view>
     <button class="btn-primary" :loading="saving" @click="save">保存规则</button>
+    </view>
   </view>
 </template>
 

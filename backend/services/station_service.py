@@ -1,35 +1,78 @@
+from datetime import datetime, timedelta
 from sqlalchemy.orm import Session
 from models.station import Station
 from models.pile import Pile
+from models.order import Order
 from utils.response import ok, fail
 from services.serial import serialize_station, serialize_pile
-from services import pile_service
+
+
+def _parse_dt(v):
+    if not v:
+        return None
+    try:
+        return datetime.fromisoformat(str(v).replace(" ", "T"))
+    except Exception:
+        return None
+
+
+def _conflict_pile_ids(db, station_id, start, end):
+    """返回与 [start, end) 时段重叠的进行中订单占用桩 id 集合"""
+    if not start or not end:
+        return set()
+    ids = set()
+    rows = db.query(Order).filter(Order.status.in_(["pending", "charging"])).all()
+    for o in rows:
+        if not o.expect_arrive or not o.expect_leave:
+            continue
+        if o.expect_arrive < end and o.expect_leave > start:
+            pile = db.query(Pile).filter(Pile.id == o.pile_id).first()
+            if pile and pile.station_id == station_id:
+                ids.add(o.pile_id)
+    return ids
+
+
+def _hw_status(pile):
+    """硬件状态：历史遗留的 4（已预约）归一为空闲，占用由订单时段表达"""
+    return 0 if pile.status == 4 else pile.status
 
 
 def list_stations(keyword: str | None, db: Session):
-    """站点列表：前端首页/站点页直接用 totalPiles、freePiles、price、type"""
+    """站点列表（概览，不按具体时段）：按硬件状态统计"""
     q = db.query(Station)
     if keyword:
         q = q.filter(Station.name.like(f"%{keyword}%"))
     stations = q.order_by(Station.id.asc()).all()
-    pile_service.sync_pile_statuses(db)
-    reserved_ids = pile_service.reserved_pile_ids(db)
     data = []
     for s in stations:
         piles = db.query(Pile).filter(Pile.station_id == s.id).all()
-        data.append(serialize_station(s, piles, reserved_ids))
+        hw_map = {p.id: _hw_status(p) for p in piles}
+        data.append(serialize_station(s, piles, active_status=hw_map))
     return ok(data)
 
 
-def station_detail(station_id: int, db: Session):
+def station_detail(station_id: int, db: Session, expect_arrive: str | None = None, duration_hours: float = 1):
     s = db.query(Station).filter(Station.id == station_id).first()
     if not s:
         return fail("充电站不存在")
-    pile_service.sync_pile_statuses(db, station_id)
-    reserved_ids = pile_service.reserved_pile_ids(db, station_id)
     piles = db.query(Pile).filter(Pile.station_id == s.id).all()
-    data = serialize_station(s, piles, reserved_ids)
-    data["piles"] = [serialize_pile(p) for p in piles]
+
+    # 解析所选预约时段；传了时段才做时段冲突判断，否则按硬件状态展示
+    start = _parse_dt(expect_arrive)
+    end = start + timedelta(hours=float(duration_hours or 1)) if start else None
+    conflict = _conflict_pile_ids(db, s.id, start, end)
+
+    active = {}
+    for p in piles:
+        hw = _hw_status(p)
+        if hw in (1, 2, 3):
+            active[p.id] = hw  # 充电中/故障/离线，硬件不可用
+        elif p.id in conflict:
+            active[p.id] = 4   # 该时段与他人订单冲突
+        else:
+            active[p.id] = 0  # 该时段空闲可约
+    data = serialize_station(s, piles, active_status=active)
+    data["piles"] = [serialize_pile(p, status=active.get(p.id, p.status)) for p in piles]
     return ok(data)
 
 
@@ -113,7 +156,6 @@ def delete_station(station_id: int, db: Session):
 
 
 def list_piles(station_id: int | None, db: Session):
-    pile_service.sync_pile_statuses(db, station_id)
     q = db.query(Pile)
     if station_id:
         q = q.filter(Pile.station_id == station_id)
@@ -150,8 +192,6 @@ def toggle_pile(pile_id: int, status: int, db: Session):
     p = db.query(Pile).filter(Pile.id == pile_id).first()
     if not p:
         return fail("桩位不存在")
-    if status == 0 and pile_service.active_order_of_pile(pile_id, db):
-        return fail("该桩位已被预约或正在充电，暂不能手动置为空闲")
     p.status = status
     db.commit()
     return ok({"status": p.status}, "桩位状态已更新")

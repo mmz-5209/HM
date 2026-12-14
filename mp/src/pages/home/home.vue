@@ -3,7 +3,10 @@
     <!-- 欢迎条 -->
     <view class="welcome-bar">
       <view class="welcome-left">
-        <view class="welcome-avatar">{{ nickname.slice(0, 1) }}</view>
+        <view class="welcome-avatar">
+          <image v-if="user.avatar" class="welcome-avatar-img" :src="avatarUrl(user.avatar)" mode="aspectFill" />
+          <text v-else>{{ nickname.slice(0, 1) }}</text>
+        </view>
         <view class="welcome-text">
           <view class="hello">你好，{{ nickname }}</view>
           <view class="sub">今天适合给爱车补一次电，附近有 {{ freeTotal }} 个空闲快充桩</view>
@@ -20,7 +23,7 @@
       </view>
       <view class="stat-card" @click="goPoints">
         <view class="stat-label">碳积分</view>
-        <view class="stat-value">{{ user.carbonPoints ?? 0 }}</view>
+        <view class="stat-value">{{ user.carbonPoints || 0 }}</view>
         <view class="stat-foot">完成充电 +10</view>
       </view>
       <view class="stat-card" @click="goOrders">
@@ -91,12 +94,16 @@
       </view>
     </view>
   </view>
+  <SupportFab />
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
 import { userApi, stationApi, orderApi, favoriteApi } from '../../api'
+import { apiUrl } from '../../config'
+
+const avatarUrl = (u) => (u && u.startsWith('http') ? u : apiUrl(u))
 
 const user = ref({})
 const stations = ref([])
@@ -115,7 +122,7 @@ const statusClass = (s) => ['st-warn', 'st-success', 'st-info', 'st-danger'][s] 
 const goStation = () => uni.switchTab({ url: '/pages/station/list' })
 const goRecharge = () => uni.navigateTo({ url: '/pages/recharge/index' })
 const goPoints = () => uni.navigateTo({ url: '/pages/points/index' })
-const goOrders = () => uni.navigateTo({ url: '/pages/order/list' })
+const goOrders = () => uni.switchTab({ url: '/pages/order/list' })
 const goRecord = () => uni.navigateTo({ url: '/pages/record/index' })
 const goFault = () => uni.navigateTo({ url: '/pages/fault/index' })
 const goFavorite = () => uni.navigateTo({ url: '/pages/favorite/index' })
@@ -124,30 +131,23 @@ const goOrderDetail = (id) => uni.navigateTo({ url: `/pages/order/detail?id=${id
 
 const loadAll = async () => {
   loading.value = true
-  // 公开站点，未登录也展示
-  try {
-    const stRes = await stationApi.list('')
-    if (stRes.code === 200) stations.value = stRes.data
-  } catch (e) { /* 静默 */ }
-  // 登录态相关数据，未登录跳过
-  if (uni.getStorageSync('userPhone')) {
-    try {
-      const info = await userApi.info()
-      if (info.code === 200) user.value = info.data
-    } catch (e) { /* 静默 */ }
-    try {
-      const o = await orderApi.list('all')
-      if (o.code === 200) orders.value = o.data
-    } catch (e) { /* 静默 */ }
-    try {
-      const f = await favoriteApi.list()
-      if (f.code === 200) favorites.value = f.data
-    } catch (e) { /* 静默 */ }
+  const logged = !!uni.getStorageSync('userPhone')
+  // 并发请求，不再逐个等待，缩短首屏加载时间
+  const tasks = [
+    stationApi.list('').then(r => { if (r.code === 200) stations.value = r.data }).catch(() => {}),
+  ]
+  if (logged) {
+    tasks.push(
+      userApi.info().then(r => { if (r.code === 200) user.value = r.data }).catch(() => {}),
+      orderApi.list('all').then(r => { if (r.code === 200) orders.value = r.data }).catch(() => {}),
+      favoriteApi.list().then(r => { if (r.code === 200) favorites.value = r.data }).catch(() => {}),
+    )
   }
+  await Promise.all(tasks)
   loading.value = false
 }
 
-onMounted(loadAll)
+onShow(loadAll)
 onShow(() => { loadAll() })
 </script>
 
@@ -161,7 +161,9 @@ onShow(() => { loadAll() })
 .welcome-avatar {
   width: 80rpx; height: 80rpx; border-radius: 50%; background: rgba(255,255,255,0.25);
   display: flex; align-items: center; justify-content: center; font-size: 32rpx; font-weight: 700;
+  overflow: hidden; flex-shrink: 0;
 }
+.welcome-avatar-img { width: 100%; height: 100%; border-radius: 50%; display: block; }
 .hello { font-size: 32rpx; font-weight: 700; }
 .sub { margin-top: 8rpx; font-size: 24rpx; opacity: 0.88; }
 

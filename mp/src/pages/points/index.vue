@@ -1,10 +1,12 @@
 <template>
-  <view class="page-pad">
+  <view>
+    <NavBar title="积分兑换" />
+    <view class="page-pad">
     <!-- 概览 -->
     <view class="overview">
       <view class="ov-item">
         <view class="ov-label">碳积分</view>
-        <view class="ov-value">{{ data.carbonPoints ?? 0 }}</view>
+        <view class="ov-value">{{ data.carbonPoints || 0 }}</view>
       </view>
       <view class="ov-item">
         <view class="ov-label">账户余额</view>
@@ -40,11 +42,14 @@
       </view>
       <view v-if="records.length === 0" class="empty">暂无兑换记录</view>
     </view>
+    </view>
   </view>
+  <SupportFab />
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref } from 'vue'
+import { onShow } from '@dcloudio/uni-app'
 import { userApi } from '../../api'
 
 const data = ref({})
@@ -70,7 +75,7 @@ const exchange = async (it) => {
   }
 }
 
-onMounted(load)
+onShow(load)
 </script>
 
 <style scoped>

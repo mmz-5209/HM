@@ -1,5 +1,7 @@
 <template>
-  <view class="page-pad">
+  <view>
+    <NavBar title="桩位管理" />
+    <view class="page-pad">
     <view class="bar">
       <picker :range="stations" range-key="name" @change="onStation" class="picker">
         <view class="picker-text">{{ stationName || '全部站点' }}</view>
@@ -41,6 +43,7 @@
         </view>
       </view>
     </view>
+    </view>
   </view>
 </template>
 
@@ -73,7 +76,11 @@ const load = async () => {
 const loadStations = async () => {
   try {
     const res = await stationApi.list('')
-    if (res.code === 200) stations.value = res.data || []
+    if (res.code === 200) {
+      stations.value = res.data || []
+      const matched = stations.value.find(s => s.id === stationId.value)
+      if (matched) stationName.value = matched.name
+    }
   } catch (e) { /* 静默 */ }
 }
 
@@ -89,6 +96,7 @@ const openAdd = () => {
   formShow.value = true
 }
 const save = async () => {
+  if (!stationId.value) return uni.showToast({ title: '请先选择所属站点', icon: 'none' })
   if (!form.value.deviceNo) return uni.showToast({ title: '请输入设备编号', icon: 'none' })
   saving.value = true
   try {

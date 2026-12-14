@@ -17,7 +17,7 @@
         </view>
         <view class="wallet-item">
           <view class="wallet-label">积分</view>
-          <view class="wallet-val green">{{ user.carbonPoints ?? 0 }}</view>
+          <view class="wallet-val green">{{ user.carbonPoints || 0 }}</view>
         </view>
       </view>
     </view>
@@ -32,9 +32,6 @@
       </view>
       <view class="menu-row" @click="goRecord">
         <text class="menu-icon">🧾</text><text class="menu-name">充电记录</text><text class="menu-arrow">›</text>
-      </view>
-      <view class="menu-row" @click="goOrders">
-        <text class="menu-icon">📋</text><text class="menu-name">我的预约</text><text class="menu-arrow">›</text>
       </view>
       <view class="menu-row" @click="goFault">
         <text class="menu-icon">🔧</text><text class="menu-name">故障报修</text><text class="menu-arrow">›</text>
@@ -61,6 +58,9 @@
       <view class="menu-row" @click="goSupport">
         <text class="menu-icon">💬</text><text class="menu-name">在线客服</text><text class="menu-arrow">›</text>
       </view>
+      <view class="menu-row" @click="goApiConfig">
+        <text class="menu-icon">🌐</text><text class="menu-name">接口地址设置</text><text class="menu-arrow">›</text>
+      </view>
     </view>
 
     <button class="btn-danger logout" @click="logout">退出登录</button>
@@ -69,17 +69,24 @@
     <view v-if="editDialog" class="overlay" @click="editDialog = false">
       <view class="dialog" @click.stop>
         <view class="dialog-title">编辑资料</view>
+        <view class="avatar-row" @click="pickAvatar">
+          <view class="dialog-avatar">
+            <image v-if="user.avatar" class="avatar-img" :src="avatarUrl(user.avatar)" mode="aspectFill" />
+            <text v-else>{{ (user.nickname || 'U').slice(0, 1) }}</text>
+          </view>
+          <view class="avatar-tip">
+            <view class="avatar-tip-title">点击更换头像</view>
+            <view class="avatar-tip-sub">选择一张图片作为你的头像</view>
+          </view>
+          <text class="menu-arrow">›</text>
+        </view>
         <view class="field">
           <view class="label">昵称</view>
           <input class="input" v-model="form.nickname" maxlength="20" placeholder="请输入昵称" placeholder-class="ph" />
         </view>
-        <view class="field">
-          <view class="label">手机号</view>
-          <input class="input" v-model="form.phone" maxlength="11" placeholder="请输入手机号" placeholder-class="ph" />
-        </view>
         <view class="dialog-ops">
           <button class="btn-plain" @click="editDialog = false">取消</button>
-          <button class="btn-primary" :loading="saving" @click="saveProfile">保存</button>
+          <button class="btn-primary" :loading="saving" @click="saveProfile">保存昵称</button>
         </view>
       </view>
     </view>
@@ -128,15 +135,18 @@
       </view>
     </view>
   </view>
+  <SupportFab />
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref } from 'vue'
+import { onShow } from '@dcloudio/uni-app'
 import { userApi } from '../../api'
 import { setUserPhone, clearAuth } from '../../utils/auth'
+import { apiUrl } from '../../config'
 
 const user = ref({})
-const form = ref({ nickname: '', phone: '' })
+const form = ref({ nickname: '' })
 const saving = ref(false)
 
 const editDialog = ref(false)
@@ -152,7 +162,7 @@ const pwdForm = ref({ oldPassword: '', newPassword: '', confirm: '' })
 const maskPhone = (p) => (p ? p.replace(/(\d{3})\d{4}(\d{4})/, '$1****$2') : '-')
 
 const goEdit = () => {
-  form.value = { nickname: user.value.nickname || '', phone: user.value.phone || '' }
+  form.value = { nickname: user.value.nickname || '' }
   editDialog.value = true
 }
 
@@ -163,15 +173,14 @@ const load = async () => {
   } catch (e) { /* 静默 */ }
 }
 
-const BASE_URL = 'http://127.0.0.1:8000'
-const avatarUrl = (u) => (u && u.startsWith('http') ? u : BASE_URL + u)
+const avatarUrl = (u) => (u && u.startsWith('http') ? u : apiUrl(u))
 const pickAvatar = () => {
   uni.chooseImage({
     count: 1, sizeType: ['compressed'],
     success: (e) => {
       const path = e.tempFilePaths[0]
       uni.uploadFile({
-        url: BASE_URL + '/user/avatar',
+        url: apiUrl('/user/avatar'),
         filePath: path, name: 'file',
         header: { Authorization: uni.getStorageSync('userPhone') },
         success: (r) => {
@@ -187,14 +196,13 @@ const pickAvatar = () => {
 }
 
 const saveProfile = async () => {
-  if (!/^1[3-9]\d{9}$/.test(form.value.phone)) return uni.showToast({ title: '请输入正确的手机号', icon: 'none' })
+  if (!form.value.nickname.trim()) return uni.showToast({ title: '请输入昵称', icon: 'none' })
   saving.value = true
   try {
-    const res = await userApi.updateInfo({ nickname: form.value.nickname, phone: form.value.phone })
+    // 只提交昵称，单独修改，不影响手机号等其它字段
+    const res = await userApi.updateInfo({ nickname: form.value.nickname.trim() })
     if (res.code === 200) {
-      uni.setStorageSync('userPhone', form.value.phone)
-      setUserPhone(form.value.phone)
-      uni.showToast({ title: '资料已更新', icon: 'success' })
+      uni.showToast({ title: '昵称已更新', icon: 'success' })
       editDialog.value = false
       load()
     }
@@ -248,11 +256,11 @@ const submitPwd = async () => {
 const goRecharge = () => uni.navigateTo({ url: '/pages/recharge/index' })
 const goPoints = () => uni.navigateTo({ url: '/pages/points/index' })
 const goRecord = () => uni.navigateTo({ url: '/pages/record/index' })
-const goOrders = () => uni.navigateTo({ url: '/pages/order/list' })
 const goFault = () => uni.navigateTo({ url: '/pages/fault/index' })
 const goFavorite = () => uni.navigateTo({ url: '/pages/favorite/index' })
 const goNotice = () => uni.navigateTo({ url: '/pages/notice/index' })
 const goSupport = () => uni.navigateTo({ url: '/pages/support/index' })
+const goApiConfig = () => uni.navigateTo({ url: '/pages/settings/api' })
 
 const logout = () => {
   uni.showModal({
@@ -266,7 +274,7 @@ const logout = () => {
   })
 }
 
-onMounted(() => {
+onShow(() => {
   if (!uni.getStorageSync('userPhone')) {
     uni.reLaunch({ url: '/pages/login/login' })
     return
@@ -304,6 +312,11 @@ onMounted(() => {
 .overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.45); z-index: 100; display: flex; align-items: center; justify-content: center; }
 .dialog { width: 82%; background: #fff; border-radius: 24rpx; padding: 32rpx; }
 .dialog-title { font-size: 30rpx; font-weight: 700; margin-bottom: 24rpx; }
+.avatar-row { display: flex; align-items: center; gap: 20rpx; padding: 16rpx; background: #f7f9fc; border-radius: 16rpx; margin-bottom: 24rpx; }
+.dialog-avatar { width: 96rpx; height: 96rpx; border-radius: 50%; background: #0ea77b; display: flex; align-items: center; justify-content: center; font-size: 34rpx; font-weight: 700; color: #fff; overflow: hidden; flex-shrink: 0; }
+.avatar-tip { flex: 1; }
+.avatar-tip-title { font-size: 28rpx; color: #111827; }
+.avatar-tip-sub { font-size: 22rpx; color: #9ca3af; margin-top: 6rpx; }
 .dialog-ops { display: flex; gap: 16rpx; margin-top: 24rpx; }
 .dialog-ops .btn-primary, .dialog-ops .btn-plain { flex: 1; }
 </style>

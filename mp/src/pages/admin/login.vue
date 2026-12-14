@@ -1,5 +1,6 @@
 <template>
   <view class="login-page">
+    <NavBar title="管理员登录" />
     <view class="brand">
       <view class="brand-title">管理后台</view>
       <view class="brand-sub">共享充电桩预约调度系统 · 运营管理端</view>
@@ -31,6 +32,8 @@ const login = async () => {
   try {
     const res = await adminApi.login(form.value.username, form.value.password)
     if (res.code === 200) {
+      uni.removeStorageSync('userPhone')
+      uni.removeStorageSync('userName')
       setAdminToken(res.data.token)
       uni.setStorageSync('adminName', res.data.username)
       uni.showToast({ title: '登录成功', icon: 'success' })
@@ -43,7 +46,7 @@ const goUser = () => uni.redirectTo({ url: '/pages/login/login' })
 </script>
 
 <style scoped>
-.login-page { min-height: 100vh; padding: 80rpx 48rpx; box-sizing: border-box; }
+.login-page { min-height: 100vh; padding: 0 48rpx 80rpx; box-sizing: border-box; }
 .brand { text-align: center; margin-bottom: 56rpx; }
 .brand-title { font-size: 40rpx; font-weight: 700; color: #0ea77b; }
 .brand-sub { margin-top: 16rpx; color: #6b7280; font-size: 26rpx; }

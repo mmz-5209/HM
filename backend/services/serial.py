@@ -51,13 +51,16 @@ def serialize_order(order, pile=None, station=None, user=None):
     }
 
 
-def serialize_station(station, piles=None, reserved_ids=None):
+def serialize_station(station, piles=None, reserved_ids=None, active_status=None):
     """站点卡片：把桩位聚合成前端要的总数、空闲数、已预约数、桩型、单价"""
     piles = piles or []
     reserved_ids = reserved_ids or set()
+    active_status = active_status or {}
+    def _st(p):
+        return active_status.get(p.id, p.status)
     total = len(piles)
-    free = len([p for p in piles if p.status == 0 and p.id not in reserved_ids])
-    reserved = len([p for p in piles if p.status == 4 or p.id in reserved_ids])
+    free = len([p for p in piles if _st(p) == 0 and p.id not in reserved_ids])
+    reserved = len([p for p in piles if _st(p) == 4 or p.id in reserved_ids])
     # 站点主桩型：有快充就按快充展示
     types = [p.pile_type for p in piles if p.pile_type]
     main_type = "快充" if "快充" in types else (types[0] if types else "快充")

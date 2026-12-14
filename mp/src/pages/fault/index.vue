@@ -1,5 +1,7 @@
 <template>
-  <view class="page-pad">
+  <view>
+    <NavBar title="故障报修" />
+    <view class="page-pad">
     <!-- 提交报修 -->
     <view class="card">
       <view class="card-title">提交报修</view>
@@ -48,11 +50,14 @@
       </view>
       <view v-if="tickets.length === 0" class="empty">暂无报修记录</view>
     </view>
+    </view>
   </view>
+  <SupportFab />
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref } from 'vue'
+import { onShow } from '@dcloudio/uni-app'
 import { stationApi, faultApi } from '../../api'
 
 const stations = ref([])
@@ -105,7 +110,7 @@ const submit = async () => {
   } finally { submitting.value = false }
 }
 
-onMounted(load)
+onShow(load)
 </script>
 
 <style scoped>

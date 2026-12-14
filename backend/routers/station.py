@@ -12,5 +12,5 @@ def list_station(keyword: str | None = None, db: Session = Depends(get_db)):
 
 
 @router.get("/{station_id}", summary="站点详情（含桩位）")
-def detail(station_id: int, db: Session = Depends(get_db)):
-    return station_service.station_detail(station_id, db)
+def detail(station_id: int, expectArrive: str | None = None, durationHours: float = 1, db: Session = Depends(get_db)):
+    return station_service.station_detail(station_id, db, expect_arrive=expectArrive, duration_hours=durationHours)

@@ -1,5 +1,7 @@
 <template>
-  <view class="page-pad">
+  <view>
+    <NavBar title="系统设置" />
+    <view class="page-pad">
     <view class="card">
       <view class="card-title">基础信息</view>
       <view class="field">
@@ -43,6 +45,7 @@
     </view>
 
     <button class="btn-primary" :loading="saving" @click="save">保存设置</button>
+    </view>
   </view>
 </template>
 

@@ -1,5 +1,7 @@
 <template>
-  <view class="page-pad">
+  <view>
+    <NavBar title="订单管理" />
+    <view class="page-pad">
     <scroll-view scroll-x class="tabs">
       <view v-for="t in tabs" :key="t.key" class="tab" :class="{ active: status === t.key }" @click="status = t.key; load()">
         {{ t.label }}
@@ -39,6 +41,7 @@
           <button class="btn-primary" :loading="acting" @click="confirmVerify">确认核销</button>
         </view>
       </view>
+    </view>
     </view>
   </view>
 </template>

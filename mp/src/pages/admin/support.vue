@@ -1,5 +1,6 @@
 <template>
   <view class="support-page">
+    <NavBar title="客服会话" />
     <!-- 会话列表 -->
     <view v-if="!current" class="page-pad">
       <view v-for="s in sessions" :key="s.id" class="card session" @click="openSession(s)">
@@ -101,7 +102,7 @@ onMounted(loadSessions)
 </script>
 
 <style scoped>
-.support-page { height: 100vh; }
+.support-page { height: 100vh; display: flex; flex-direction: column; }
 .session { display: flex; gap: 20rpx; padding: 28rpx; position: relative; }
 .avatar { width: 76rpx; height: 76rpx; border-radius: 50%; background: #e8f7f2; color: #0ea77b; display: flex; align-items: center; justify-content: center; font-size: 28rpx; font-weight: 700; }
 .session-main { flex: 1; }
@@ -113,7 +114,7 @@ onMounted(loadSessions)
 .rating { font-size: 22rpx; color: #f5a623; }
 .badge { position: absolute; top: 20rpx; right: 20rpx; min-width: 32rpx; height: 32rpx; border-radius: 999rpx; background: #f56c6c; color: #fff; font-size: 20rpx; display: flex; align-items: center; justify-content: center; padding: 0 8rpx; }
 
-.chat-view { height: 100%; display: flex; flex-direction: column; }
+.chat-view { flex: 1; display: flex; flex-direction: column; }
 .chat-head { display: flex; align-items: center; gap: 20rpx; padding: 20rpx 24rpx; background: #fff; }
 .chat-user { flex: 1; display: flex; flex-direction: column; }
 .cu-name { font-size: 28rpx; font-weight: 600; color: #111827; }

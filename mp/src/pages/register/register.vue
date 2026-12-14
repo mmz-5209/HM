@@ -1,5 +1,6 @@
 <template>
   <view class="register-page">
+    <NavBar title="注册" />
     <view class="card">
       <view class="title">用户注册</view>
 
@@ -78,7 +79,7 @@ const handleRegister = async () => {
 </script>
 
 <style scoped>
-.register-page { min-height: 100vh; padding: 60rpx 48rpx; box-sizing: border-box; }
+.register-page { min-height: 100vh; padding: 0 48rpx 60rpx; box-sizing: border-box; }
 .card {
   background: #fff; border-radius: 24rpx; padding: 40rpx 32rpx;
   box-shadow: 0 8rpx 30rpx rgba(14, 167, 123, 0.12);

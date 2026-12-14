@@ -1,10 +1,12 @@
 <template>
-  <view class="page-pad">
+  <view>
+    <NavBar title="财务概览" />
+    <view class="page-pad">
     <view class="stat-grid">
       <view class="stat-card"><view class="stat-label">累计充电收入</view><view class="stat-value">￥{{ Number(d.totalIncome || 0).toFixed(2) }}</view></view>
       <view class="stat-card"><view class="stat-label">本月收入</view><view class="stat-value">￥{{ Number(d.monthIncome || 0).toFixed(2) }}</view></view>
       <view class="stat-card"><view class="stat-label">累计充值</view><view class="stat-value">￥{{ Number(d.totalRecharge || 0).toFixed(2) }}</view></view>
-      <view class="stat-card"><view class="stat-label">今日充值</view><view class="stat-value">{{ d.todayRechargeCount ?? 0 }} 笔</view><view class="stat-foot">￥{{ Number(d.todayRechargeAmount || 0).toFixed(2) }}</view></view>
+      <view class="stat-card"><view class="stat-label">今日充值</view><view class="stat-value">{{ d.todayRechargeCount || 0 }} 笔</view><view class="stat-foot">￥{{ Number(d.todayRechargeAmount || 0).toFixed(2) }}</view></view>
     </view>
 
     <!-- 订单流水 -->
@@ -37,6 +39,7 @@
         </view>
       </view>
       <view v-if="rechargeFlow.length === 0" class="empty">暂无充值流水</view>
+    </view>
     </view>
   </view>
 </template>

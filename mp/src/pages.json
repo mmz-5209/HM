@@ -10,47 +10,47 @@
     },
     {
       "path": "pages/register/register",
-      "style": { "navigationBarTitleText": "注册" }
+      "style": { "navigationBarTitleText": "注册", "navigationStyle": "custom" }
     },
     {
       "path": "pages/station/list",
       "style": { "navigationBarTitleText": "充电站" }
     },
     {
-      "path": "pages/station/map",
-      "style": { "navigationBarTitleText": "充电桩地图" }
+      "path": "pages/reserve/index",
+      "style": { "navigationBarTitleText": "预约充电", "navigationStyle": "custom" }
     },
     {
-      "path": "pages/reserve/index",
-      "style": { "navigationBarTitleText": "预约充电" }
+      "path": "pages/reserve/new",
+      "style": { "navigationBarTitleText": "新建预约", "navigationStyle": "custom" }
     },
     {
       "path": "pages/order/list",
-      "style": { "navigationBarTitleText": "我的预约" }
+      "style": { "navigationBarTitleText": "我的预约", "navigationStyle": "custom" }
     },
     {
       "path": "pages/order/detail",
-      "style": { "navigationBarTitleText": "订单详情" }
+      "style": { "navigationBarTitleText": "订单详情", "navigationStyle": "custom" }
     },
     {
       "path": "pages/record/index",
-      "style": { "navigationBarTitleText": "充电记录" }
+      "style": { "navigationBarTitleText": "充电记录", "navigationStyle": "custom" }
     },
     {
       "path": "pages/recharge/index",
-      "style": { "navigationBarTitleText": "充值记录" }
+      "style": { "navigationBarTitleText": "充值记录", "navigationStyle": "custom" }
     },
     {
       "path": "pages/fault/index",
-      "style": { "navigationBarTitleText": "故障报修" }
+      "style": { "navigationBarTitleText": "故障报修", "navigationStyle": "custom" }
     },
     {
       "path": "pages/favorite/index",
-      "style": { "navigationBarTitleText": "我的收藏" }
+      "style": { "navigationBarTitleText": "我的收藏", "navigationStyle": "custom" }
     },
     {
       "path": "pages/points/index",
-      "style": { "navigationBarTitleText": "积分兑换" }
+      "style": { "navigationBarTitleText": "积分兑换", "navigationStyle": "custom" }
     },
     {
       "path": "pages/profile/index",
@@ -58,59 +58,63 @@
     },
     {
       "path": "pages/support/index",
-      "style": { "navigationBarTitleText": "在线客服" }
+      "style": { "navigationBarTitleText": "在线客服", "navigationStyle": "custom" }
     },
     {
       "path": "pages/notice/index",
-      "style": { "navigationBarTitleText": "站内通知" }
+      "style": { "navigationBarTitleText": "站内通知", "navigationStyle": "custom" }
+    },
+    {
+      "path": "pages/settings/api",
+      "style": { "navigationBarTitleText": "接口地址设置" }
     },
     {
       "path": "pages/admin/login",
-      "style": { "navigationBarTitleText": "管理员登录" }
+      "style": { "navigationBarTitleText": "管理员登录", "navigationStyle": "custom" }
     },
     {
       "path": "pages/admin/dashboard",
-      "style": { "navigationBarTitleText": "管理看板" }
+      "style": { "navigationBarTitleText": "管理看板", "navigationStyle": "custom" }
     },
     {
       "path": "pages/admin/users",
-      "style": { "navigationBarTitleText": "用户管理" }
+      "style": { "navigationBarTitleText": "用户管理", "navigationStyle": "custom" }
     },
     {
       "path": "pages/admin/stations",
-      "style": { "navigationBarTitleText": "站点管理" }
+      "style": { "navigationBarTitleText": "站点管理", "navigationStyle": "custom" }
     },
     {
       "path": "pages/admin/piles",
-      "style": { "navigationBarTitleText": "桩位管理" }
+      "style": { "navigationBarTitleText": "桩位管理", "navigationStyle": "custom" }
     },
     {
       "path": "pages/admin/free-piles",
-      "style": { "navigationBarTitleText": "空闲桩位" }
+      "style": { "navigationBarTitleText": "空闲桩位", "navigationStyle": "custom" }
     },
     {
       "path": "pages/admin/orders",
-      "style": { "navigationBarTitleText": "订单管理" }
+      "style": { "navigationBarTitleText": "订单管理", "navigationStyle": "custom" }
     },
     {
       "path": "pages/admin/faults",
-      "style": { "navigationBarTitleText": "工单管理" }
+      "style": { "navigationBarTitleText": "工单管理", "navigationStyle": "custom" }
     },
     {
       "path": "pages/admin/support",
-      "style": { "navigationBarTitleText": "客服会话" }
+      "style": { "navigationBarTitleText": "客服会话", "navigationStyle": "custom" }
     },
     {
       "path": "pages/admin/finance",
-      "style": { "navigationBarTitleText": "财务概览" }
+      "style": { "navigationBarTitleText": "财务概览", "navigationStyle": "custom" }
     },
     {
       "path": "pages/admin/rule",
-      "style": { "navigationBarTitleText": "规则配置" }
+      "style": { "navigationBarTitleText": "规则配置", "navigationStyle": "custom" }
     },
     {
       "path": "pages/admin/setting",
-      "style": { "navigationBarTitleText": "系统设置" }
+      "style": { "navigationBarTitleText": "系统设置", "navigationStyle": "custom" }
     }
   ],
   "globalStyle": {
@@ -126,7 +130,7 @@
     "list": [
       { "pagePath": "pages/home/home", "text": "首页" },
       { "pagePath": "pages/station/list", "text": "充电站" },
-      { "pagePath": "pages/station/map", "text": "地图" },
+      { "pagePath": "pages/order/list", "text": "订单" },
       { "pagePath": "pages/profile/index", "text": "我的" }
     ]
   }

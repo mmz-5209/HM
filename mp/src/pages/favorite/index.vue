@@ -1,5 +1,7 @@
 <template>
-  <view class="page-pad">
+  <view>
+    <NavBar title="我的收藏" />
+    <view class="page-pad">
     <view v-for="s in list" :key="s.id" class="card fav-card">
       <view class="station-head">
         <view class="station-name">{{ s.name }}
@@ -15,11 +17,13 @@
       </view>
     </view>
     <view v-if="list.length === 0" class="empty">还没有收藏的充电站</view>
+    </view>
   </view>
+  <SupportFab />
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
 import { favoriteApi } from '../../api'
 
@@ -38,7 +42,7 @@ const remove = async (s) => {
 }
 const goReserve = (id) => uni.navigateTo({ url: `/pages/reserve/index?stationId=${id}` })
 
-onMounted(load)
+onShow(load)
 onShow(() => { load() })
 </script>
 

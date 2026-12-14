@@ -1,5 +1,7 @@
 <template>
-  <view class="page-pad">
+  <view>
+    <NavBar title="站点管理" />
+    <view class="page-pad">
     <view class="bar">
       <input class="search-input" v-model="keyword" placeholder="搜索站点名称/地址" placeholder-class="ph" confirm-type="search" @confirm="load" />
       <button class="btn-primary btn-sm" @click="openAdd">新增站点</button>
@@ -57,6 +59,7 @@
         </view>
       </view>
     </view>
+    </view>
   </view>
 </template>
 
@@ -87,7 +90,7 @@ const load = async () => {
 const openAdd = () => { editing.value = false; editId.value = null; form.value = blank(); formShow.value = true }
 const openEdit = (s) => {
   editing.value = true; editId.value = s.id
-  form.value = { name: s.name, address: s.address, lng: s.lng ?? '', lat: s.lat ?? '', openTime: s.openTime || '', fastPower: 60, slowPower: 7, fastPrice: s.price, slowPrice: s.price }
+  form.value = { name: s.name, address: s.address, lng: s.lng || '', lat: s.lat || '', openTime: s.openTime || '', fastPower: 60, slowPower: 7, fastPrice: s.price, slowPrice: s.price }
   formShow.value = true
 }
 

@@ -1,5 +1,7 @@
 <template>
-  <view class="page-pad">
+  <view>
+    <NavBar title="用户管理" />
+    <view class="page-pad">
     <view class="search-bar">
       <input class="search-input" v-model="keyword" placeholder="按手机号搜索" placeholder-class="ph" confirm-type="search" @confirm="load" />
       <button class="btn-plain btn-sm" @click="load">搜索</button>
@@ -12,7 +14,7 @@
           <view class="user-name">{{ u.nickname || u.username || '未设置' }}
             <text class="tag" :class="u.status === 1 ? 'tag-green' : 'tag-red'">{{ u.statusText }}</text>
           </view>
-          <view class="user-sub">{{ u.phone }} · 积分 {{ u.carbonPoints ?? 0 }}</view>
+          <view class="user-sub">{{ u.phone }} · 积分 {{ u.carbonPoints || 0 }}</view>
         </view>
       </view>
       <view class="user-meta">
@@ -45,6 +47,7 @@
           <button class="btn-primary" :loading="saving" @click="saveEdit">保存</button>
         </view>
       </view>
+    </view>
     </view>
   </view>
 </template>
@@ -79,7 +82,7 @@ const toggleStatus = (u) => {
 }
 
 const openEdit = (u) => {
-  editForm.value = { id: u.id, nickname: u.nickname || '', balance: u.balance ?? 0 }
+  editForm.value = { id: u.id, nickname: u.nickname || '', balance: u.balance || 0 }
   editShow.value = true
 }
 const saveEdit = async () => {

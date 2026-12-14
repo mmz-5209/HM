@@ -1,12 +1,12 @@
 {
-  "name": "共享充电桩预约调度系统",
-  "appid": "",
-  "description": "共享充电桩预约调度系统小程序",
+  "name": "充电桩预约调度",
+  "appid": "wxb59ff74d880e9ae9",
+  "description": "充电桩预约调度系统小程序",
   "versionName": "1.0.0",
   "versionCode": "100",
   "transformPx": false,
   "mp-weixin": {
-    "appid": "",
+    "appid": "wxb59ff74d880e9ae9",
     "setting": {
       "urlCheck": false,
       "es6": true,
@@ -20,6 +20,6 @@
     "requiredPrivateInfos": ["getLocation"]
   },
   "h5": {
-    "title": "共享充电桩预约调度系统"
+    "title": "充电桩预约调度"
   }
 }

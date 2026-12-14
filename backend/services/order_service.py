@@ -15,9 +15,8 @@ from utils.password_util import generate_6pwd
 from utils.response import ok, fail
 from services import notice_service
 from services import user_notice_service
-from services.serial import serialize_order, ORDER_STATUS_TO_INT, PILE_STATUS_TEXT
+from services.serial import serialize_order, ORDER_STATUS_TO_INT
 from services.allocate_service import allocate_pile
-from services import pile_service
 
 
 def _pile_and_station(order: Order, db: Session):
@@ -61,7 +60,6 @@ def create_order(user: User, req, db: Session):
         return fail("充电站不存在")
     if station.status != 1:
         return fail("该站点已下线")
-    pile_service.sync_pile_statuses(db, station.id)
 
     hours = float(req.durationHours or 1)
     if hours <= 0 or hours > 12:
@@ -77,10 +75,9 @@ def create_order(user: User, req, db: Session):
     pile = None
     if req.pileId:
         pile = db.query(Pile).filter(Pile.id == req.pileId, Pile.station_id == station.id).first()
-        if pile and not pile_service.pile_available(pile, db, expect_arrive, expect_leave):
-            if pile.status != 0:
-                return fail(f"桩位 {pile.device_no} 当前{PILE_STATUS_TEXT.get(pile.status, '不可用')}，请选择其他桩位")
-            return fail("该桩位在所选时段已被预约，请换个时间或桩位")
+        # 硬件不可用（充电中/故障/离线）的桩不能作为指定桩
+        if pile and pile.status in (1, 2, 3):
+            pile = None
     if not pile:
         port_type = req.portType
         if not port_type:
@@ -88,6 +85,18 @@ def create_order(user: User, req, db: Session):
             types = [p.pile_type for p in station_piles]
             port_type = "快充" if "快充" in types else (types[0] if types else "快充")
         pile = allocate_pile(station.id, port_type, expect_arrive, expect_leave, db)
+
+    # 指定桩位再做一次时段冲突校验：与他人进行中订单重叠则回退智能分配
+    if pile and req.pileId:
+        conflict = db.query(Order).filter(
+            Order.pile_id == pile.id,
+            Order.status.in_(["pending", "charging"]),
+            Order.expect_arrive < expect_leave,
+            Order.expect_leave > expect_arrive,
+        ).first()
+        if conflict:
+            pile = allocate_pile(station.id, pile.pile_type, expect_arrive, expect_leave, db)
+
     if not pile:
         return fail("该时段没有可用桩位，请换个时间或站点")
 
@@ -95,7 +104,7 @@ def create_order(user: User, req, db: Session):
     if (user.balance or 0) < pre_pay:
         return fail(f"账户余额不足，需支付 ￥{pre_pay}，请先充值")
 
-    # 2) 扣款并生成订单
+    # 2) 扣款并生成订单（桩位占用按订单时间段判断，不做全局锁定）
     user.balance = round(user.balance - pre_pay, 2)
     order = Order(
         user_id=user.id,
@@ -107,8 +116,6 @@ def create_order(user: User, req, db: Session):
         status="pending",
         refund_status="no",
     )
-    # 预约即锁定：其他用户立刻看到“已预约”，不再显示为空闲
-    pile_service.mark_reserved(pile.id, db)
     db.add(order)
     db.commit()
     db.refresh(order)
@@ -160,7 +167,9 @@ def verify(pwd: str | None, order_id: int | None, db: Session):
 
     order.status = "charging"
     order.actual_arrive = datetime.now()
-    pile_service.mark_charging(order.pile_id, db)
+    pile = db.query(Pile).filter(Pile.id == order.pile_id).first()
+    if pile:
+        pile.status = 1
     db.commit()
     user_notice_service.create(db, order.user_id, "charge", "核销成功",
                                "订单已核销，开始充电", ref_id=order.id, ref_type="order")
@@ -198,7 +207,8 @@ def stop(order_id: int, user: User, db: Session):
     order.status = "done"
     order.actual_leave = now
     order.end_type = "user_stop"
-    pile_service.release_pile(order.pile_id, db, order.id)
+    if pile:
+        pile.status = 0
     db.commit()
     user_notice_service.create(db, order.user_id, "settle", "充电结束",
                                f"本次充电 ￥{real_cost}，退回余额 ￥{refund}",
@@ -222,7 +232,9 @@ def cancel(order_id: int, user: User, db: Session):
     order.refund_status = "ok"
     order.status = "cancel"
     order.end_type = "user_cancel"
-    pile_service.release_pile(order.pile_id, db, order.id)
+    pile = db.query(Pile).filter(Pile.id == order.pile_id).first()
+    if pile:
+        pile.status = 0
     db.commit()
     user_notice_service.create(db, order.user_id, "refund", "预约已取消",
                                f"订单已取消，￥{refund} 已退回余额",
@@ -260,7 +272,9 @@ def admin_verify(order_id: int | None, pwd: str | None, db: Session):
         return fail("仅待核销订单可执行核销")
     order.status = "charging"
     order.actual_arrive = datetime.now()
-    pile_service.mark_charging(order.pile_id, db)
+    pile = db.query(Pile).filter(Pile.id == order.pile_id).first()
+    if pile:
+        pile.status = 1
     db.commit()
     return ok(to_dict(order, db), "核销成功")
 
@@ -279,7 +293,9 @@ def admin_cancel(order_id: int, db: Session):
         order.refund_status = "ok"
     order.status = "cancel"
     order.end_type = "admin_cancel"
-    pile_service.release_pile(order.pile_id, db, order.id)
+    pile = db.query(Pile).filter(Pile.id == order.pile_id).first()
+    if pile:
+        pile.status = 0
     db.commit()
     return ok(to_dict(order, db), "订单已取消并退款")
 
@@ -306,7 +322,9 @@ def scan_timeout_order(db: Session):
             o.refund_status = "ok"
             o.status = "cancel"
             o.end_type = "timeout_no_arrive"
-            pile_service.release_pile(o.pile_id, db, o.id)
+            pile = db.query(Pile).filter(Pile.id == o.pile_id).first()
+            if pile:
+                pile.status = 0
             db.commit()
 
     # 2) 充电中订单：超过预计离开 + leave_buffer 分钟，按占位费结算
@@ -331,5 +349,6 @@ def scan_timeout_order(db: Session):
             o.status = "done"
             o.actual_leave = now
             o.end_type = "timeout_leave"
-            pile_service.release_pile(o.pile_id, db, o.id)
+            if pile:
+                pile.status = 0
             db.commit()

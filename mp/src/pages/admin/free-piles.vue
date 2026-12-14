@@ -1,5 +1,7 @@
 <template>
-  <view class="page-pad">
+  <view>
+    <NavBar title="空闲桩位" />
+    <view class="page-pad">
     <view class="summary">
       <view class="sum-card"><view class="sum-label">空闲桩位</view><view class="sum-val green">{{ freeList.length }}</view></view>
       <view class="sum-card"><view class="sum-label">桩位总数</view><view class="sum-val">{{ total }}</view></view>
@@ -13,6 +15,7 @@
       <view class="pile-station">{{ stationName(p.stationId) }}</view>
     </view>
     <view v-if="freeList.length === 0" class="empty">当前没有空闲桩位</view>
+    </view>
   </view>
 </template>
 

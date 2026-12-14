@@ -25,7 +25,7 @@ export const userApi = {
 
 export const stationApi = {
   list: (keyword) => http.get('/station/list', { keyword }),
-  detail: (id) => http.get(`/station/${id}`),
+  detail: (id, params) => http.get(`/station/${id}`, params || {}),
   piles: (id) => http.get(`/pile/list/${id}`)
 }
 
@@ -51,7 +51,8 @@ export const favoriteApi = {
 
 export const supportApi = {
   session: () => http.get('/support/session'),
-  send: (content) => http.post('/support/message', { content }),
+  // 大模型应答较慢，单独放宽到 30 秒，避免普通 10 秒超时先放弃
+  send: (content) => http.post('/support/message', { content }, { timeout: 30000 }),
   switchHuman: () => http.post('/support/switch-human'),
   close: () => http.post('/support/close'),
   rate: (score, comment) => http.post('/support/rate', { score, comment }),
